@@ -1,0 +1,1351 @@
+<title>Trade Currents</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout concept: a working chart table. The map is the hero and the instrument; a timeline
+   "logbook" runs beneath it, a manifest panel on the right reads out whatever is selected,
+   and the ledger (who gains, who pays) sits below. Colour is reserved for cargo. */
+:root{
+  --bg:#eef2f3; --surface:#f8fafa; --sea:#dbe5ea; --land:#f3f5f4; --land-edge:#c3cfd4; --mid:#dfe2df;
+  --ink:#0f1d26; --ink-2:#465761; --muted:#74848c; --rule:#d3dce0; --chip:#e4eaec;
+  --arc-rgb:15,29,38; --halo:#f8fafa;
+  --c-food:#008300; --c-fuel:#eda100; --c-ores:#e87ba4; --c-manuf:#2a78d6; --c-svc:#1baf7a;
+  --d-n3:#cf4f45; --d-n2:#eb9d92; --d-n1:#f6d5d0; --d-0:#e2e5e2; --d-p1:#d3e4f7; --d-p2:#8fb9ea; --d-p3:#3d7fcf;
+  --s1:#dbe9f9; --s2:#b7d3f6; --s3:#86b6ef; --s4:#5598e7; --s5:#2a78d6; --s6:#1c5cab;
+  --good:#0ca30c; --warn:#fab219; --bad:#d03b3b; --good-ink:#006300; --bad-ink:#b02a2a; --warn-ink:#8a5a00;
+  --f-display:"Big Shoulders Display","Arial Narrow","Roboto Condensed",sans-serif;
+  --f-body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0a141a; --surface:#101d25; --sea:#0c1920; --land:#16242c; --land-edge:#2a3b45; --mid:#2a3840;
+  --ink:#e4edf1; --ink-2:#a8b7be; --muted:#71838c; --rule:#22333d; --chip:#1a2a33;
+  --arc-rgb:228,237,241; --halo:#101d25;
+  --c-food:#008300; --c-fuel:#c98500; --c-ores:#d55181; --c-manuf:#3987e5; --c-svc:#199e70;
+  --d-n3:#e0675c; --d-n2:#8e3b33; --d-n1:#4a2722; --d-0:#2a3840; --d-p1:#1f3754; --d-p2:#265b98; --d-p3:#4a8fe0;
+  --s1:#1a2f45; --s2:#1e4370; --s3:#245a99; --s4:#2f73c4; --s5:#4a8fe0; --s6:#7fb0ee;
+  --good-ink:#2bc42b; --bad-ink:#f07a72; --warn-ink:#fab219;
+  color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#0a141a; --surface:#101d25; --sea:#0c1920; --land:#16242c; --land-edge:#2a3b45; --mid:#2a3840;
+  --ink:#e4edf1; --ink-2:#a8b7be; --muted:#71838c; --rule:#22333d; --chip:#1a2a33;
+  --arc-rgb:228,237,241; --halo:#101d25;
+  --c-food:#008300; --c-fuel:#c98500; --c-ores:#d55181; --c-manuf:#3987e5; --c-svc:#199e70;
+  --d-n3:#e0675c; --d-n2:#8e3b33; --d-n1:#4a2722; --d-0:#2a3840; --d-p1:#1f3754; --d-p2:#265b98; --d-p3:#4a8fe0;
+  --s1:#1a2f45; --s2:#1e4370; --s3:#245a99; --s4:#2f73c4; --s5:#4a8fe0; --s6:#7fb0ee;
+  --good-ink:#2bc42b; --bad-ink:#f07a72; --warn-ink:#fab219;
+  color-scheme:dark; }
+
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--f-body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1440px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 40px;display:flex;flex-direction:column;gap:14px}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.num{font-variant-numeric:tabular-nums}
+svg text{fill:var(--ink-2)}
+
+/* masthead */
+.mast{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;border-bottom:1px solid var(--rule);padding-bottom:12px}
+.mast h1{font-family:var(--f-display);font-weight:800;font-size:clamp(34px,5vw,54px);line-height:.9;letter-spacing:.01em;margin:0;text-transform:uppercase;text-wrap:balance}
+.mast h1 span{color:var(--muted);font-weight:600}
+.mast p{margin:6px 0 0;color:var(--ink-2);max-width:64ch;text-wrap:pretty}
+.mast-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:999px;padding:7px 14px;font-weight:600;font-size:13px}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn.ghost:hover{border-color:var(--ink)}
+.btn svg{width:16px;height:16px}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);background:var(--surface);border-radius:999px;padding:5px 11px 5px 6px;font-size:13px;font-weight:500;color:var(--ink)}
+.chip .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--chip)}
+.chip .dot svg{width:13px;height:13px;stroke:var(--ink)}
+.chip[data-p] .dot{background:var(--pc)}
+.chip[data-p] .dot svg{stroke:#fff}
+.chip[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.chip:hover{border-color:var(--ink-2)}
+.sel{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.sel select{text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:var(--r);padding:5px 8px;max-width:220px}
+
+/* main grid */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:14px;align-items:start}
+@media (max-width:1080px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{display:flex;flex-direction:column;gap:10px;min-width:0}
+.mapbox{position:relative;background:var(--bg);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
+#mapBase,#mapTop,.mapbox canvas{position:absolute;left:0;top:0;display:block}
+.mapbox canvas{pointer-events:none}
+#mapTop{pointer-events:none}
+#mapTop .node{pointer-events:all;cursor:pointer}
+.country{stroke:var(--land-edge);stroke-width:.5px;vector-effect:non-scaling-stroke;transition:fill .35s}
+.country.tracked{cursor:pointer}
+.country.focus{stroke:var(--ink);stroke-width:1.4px}
+.sea{fill:var(--sea)}
+.grat{fill:none;stroke:var(--land-edge);stroke-opacity:.35;stroke-width:.5px;vector-effect:non-scaling-stroke}
+.node circle{fill:var(--surface);stroke:var(--ink);stroke-width:1.2px}
+.node.focus circle{fill:var(--ink)}
+.node.dim{opacity:.35}
+.node text{font-family:var(--f-mono);font-size:10px;fill:var(--ink);paint-order:stroke;stroke:var(--halo);stroke-width:3px;stroke-linejoin:round;font-weight:500}
+.node .svc{fill:var(--c-svc);fill-opacity:.22;stroke:var(--c-svc);stroke-width:1.2px}
+.zoombar{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));top:10px;display:flex;flex-direction:column;gap:4px;z-index:3}
+.zoombar button{width:30px;height:30px;border-radius:var(--r);border:1px solid var(--rule);background:var(--surface);display:grid;place-items:center}
+.zoombar svg{width:15px;height:15px;stroke:var(--ink)}
+.legend{position:absolute;left:10px;bottom:10px;z-index:3;max-width:250px;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--rule);border-radius:var(--r);padding:7px 9px;font-size:11px;color:var(--ink-2);display:flex;flex-direction:column;gap:5px;}
+.legend .ttl{font-weight:600;color:var(--ink)}
+.ramp{display:flex;gap:2px;align-items:stretch}
+.ramp span{flex:1;height:9px;border-radius:2px}
+.ramp-l{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:10px}
+.legend .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px;border:1px solid var(--land-edge)}
+.note-banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--ink-2);white-space:nowrap;max-width:calc(100% - 100px);overflow:hidden;text-overflow:ellipsis}
+
+/* tour strip */
+.tour{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) auto;gap:6px 20px;align-items:center;background:var(--surface);border:1px solid var(--ink);border-radius:var(--r);padding:10px 14px}
+.tour .kicker{font-family:var(--f-mono);font-size:11px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.tour h3{font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1;margin:3px 0 5px;text-transform:uppercase;text-wrap:balance}
+.tour p{margin:0;color:var(--ink-2);font-size:13.5px;max-width:80ch;text-wrap:pretty}
+.tour .acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.tour .x{border:0;background:transparent;padding:4px;display:grid;place-items:center}
+.tour .x svg{width:16px;height:16px;stroke:var(--muted)}
+.pips{display:flex;gap:3px}
+.pips i{width:14px;height:3px;border-radius:2px;background:var(--rule)}
+.pips i.on{background:var(--ink)}
+@media (max-width:760px){
+  .tour{grid-template-columns:minmax(0,1fr)}
+  .tour .acts{justify-content:flex-start}
+  .legend{position:static;max-width:none;border-radius:0;border-width:1px 0 0}
+  .note-banner{white-space:normal;border-radius:var(--r);top:auto;bottom:8px;text-align:center}
+}
+/* timeline */
+.timeline{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--surface);border:1px solid var(--rule);border-radius:var(--r);padding:10px 12px}
+.yearbox{display:flex;align-items:center;gap:10px}
+.play{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);display:grid;place-items:center}
+.play svg{width:19px;height:19px;stroke:var(--bg);fill:var(--bg)}
+.yr{font-family:var(--f-display);font-weight:800;font-size:52px;line-height:.85;letter-spacing:.01em;min-width:3.1ch}
+.yr-sub{font-size:11px;color:var(--muted);line-height:1.25;max-width:13ch}
+.yr-sub b{display:block;font-family:var(--f-mono);font-weight:500;color:var(--ink);font-size:12px}
+#tl{width:100%;display:block;touch-action:none;cursor:pointer;overflow:visible}
+#tl:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.ev{cursor:pointer}
+.ev circle{stroke:var(--surface);stroke-width:1.5px}
+.ev.on circle{stroke:var(--ink);stroke-width:2px}
+@media (max-width:620px){.timeline{grid-template-columns:minmax(0,1fr)}.yr{font-size:44px}}
+
+/* panel */
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r);padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel h2{font-family:var(--f-display);font-weight:800;font-size:32px;line-height:.95;margin:0;text-transform:uppercase;text-wrap:balance}
+.eyebrow{font-family:var(--f-mono);font-size:11px;color:var(--muted);letter-spacing:.04em;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:999px;padding:1px 7px;font-family:var(--f-mono);font-size:10.5px;color:var(--ink-2)}
+.tag svg{width:12px;height:12px;stroke:currentColor}
+.sec{display:flex;flex-direction:column;gap:7px;min-width:0}
+.sec h4{margin:0;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.sec h4 em{font-style:normal;text-transform:none;letter-spacing:0;font-weight:400}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.kpi .l{font-size:11.5px;color:var(--muted)}
+.kpi .v{font-family:var(--f-display);font-weight:700;font-size:26px;line-height:1}
+.kpi .s{font-size:12px;color:var(--ink-2)}
+.pos{color:var(--good-ink)} .neg{color:var(--bad-ink)}
+.lead{margin:0;color:var(--ink-2);font-size:13px;text-wrap:pretty}
+.lead b{color:var(--ink);font-weight:600}
+.flags{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.flags li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;font-size:12.5px;line-height:1.4}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 7px 1px 5px;font-size:10.5px;font-weight:600;white-space:nowrap;border:1px solid}
+.pill svg{width:12px;height:12px}
+.pill.risk{color:var(--bad-ink);border-color:var(--bad)} .pill.risk svg{stroke:var(--bad)}
+.pill.watch{color:var(--warn-ink);border-color:var(--warn)} .pill.watch svg{stroke:var(--warn)}
+.pill.strength{color:var(--good-ink);border-color:var(--good)} .pill.strength svg{stroke:var(--good)}
+.plist{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.plist ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.plist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;font-size:12px;cursor:pointer}
+.plist li .bar{grid-column:1/-1;height:3px;background:var(--rule);border-radius:2px;overflow:hidden}
+.plist li .bar i{display:block;height:100%;background:var(--ink-2);border-radius:2px}
+.plist li:hover .nm{text-decoration:underline}
+.plist .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .vv{font-family:var(--f-mono);font-size:11px;color:var(--ink-2)}
+.svc-t{width:100%;border-collapse:collapse;font-size:12px}
+.svc-t th{font-weight:500;color:var(--muted);text-align:right;font-size:11px;padding:2px 0}
+.svc-t th:first-child,.svc-t td:first-child{text-align:left}
+.svc-t td{padding:3px 0;border-top:1px solid var(--rule);text-align:right;font-family:var(--f-mono);font-size:11.5px}
+.svc-t td:first-child{font-family:var(--f-body);font-size:12px;display:flex;gap:6px;align-items:center}
+.svc-t td:first-child svg{width:14px;height:14px;stroke:var(--c-svc)}
+.legend-i{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--ink-2)}
+.legend-i span{display:inline-flex;align-items:center;gap:4px}
+.legend-i i{width:16px;height:16px;border-radius:50%;display:grid;place-items:center}
+.legend-i i svg{width:10px;height:10px;stroke:#fff}
+.chart{width:100%;display:block;overflow:visible}
+.chart .grid line{stroke:var(--rule)}
+.chart .base{stroke:var(--land-edge)}
+.chart text{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
+.chart .lbl{font-family:var(--f-body);font-size:11px;fill:var(--ink-2);font-weight:600}
+.chart .cur{stroke:var(--ink);stroke-width:1px}
+.backlink{align-self:flex-start;border:0;background:none;padding:0;font-size:12px;color:var(--ink-2);text-decoration:underline;text-underline-offset:2px}
+.what{width:100%;border-collapse:collapse;font-size:12px}
+.what td,.what th{padding:4px 0;border-top:1px solid var(--rule);text-align:right}
+.what th{font-weight:500;color:var(--muted);font-size:11px;border-top:0}
+.what td:first-child,.what th:first-child{text-align:left}
+.what td{font-family:var(--f-mono);font-size:11.5px}
+.what td:first-child{font-family:var(--f-body);font-size:12px;cursor:pointer}
+.what tr:hover td:first-child{text-decoration:underline}
+
+/* ledger */
+.ledger{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ledger-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 20px}
+.ledger h2,.about h2{font-family:var(--f-display);font-weight:800;font-size:30px;line-height:1;margin:0;text-transform:uppercase}
+.ledger p.sub{margin:2px 0 0;color:var(--ink-2);font-size:13px;max-width:70ch}
+.tabs{display:flex;gap:4px;border:1px solid var(--rule);border-radius:999px;padding:3px}
+.tabs button{border:0;background:transparent;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.tscroll{overflow-x:auto;min-width:0}
+table.led{width:100%;border-collapse:collapse;min-width:760px;font-size:12.5px}
+.led th{font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--ink);white-space:nowrap;cursor:pointer;user-select:none}
+.led th:first-child,.led td:first-child{text-align:left}
+.led th[aria-sort="descending"]::after{content:" ↓"} .led th[aria-sort="ascending"]::after{content:" ↑"}
+.led td{padding:5px 8px;border-bottom:1px solid var(--rule);text-align:right;font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.led td:first-child{font-family:var(--f-body);font-size:13px;font-weight:500}
+.led tr{cursor:pointer}
+.led tbody tr:hover{background:color-mix(in srgb,var(--chip) 60%,transparent)}
+.led tr.focus td{background:var(--chip)}
+.dbar{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.dbar .track{position:relative;width:150px;height:10px}
+.dbar .track::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--land-edge)}
+.dbar .track i{position:absolute;top:1px;height:8px;border-radius:2px}
+.prodcell{display:inline-flex;gap:4px;align-items:center}
+.prodcell i{width:15px;height:15px;border-radius:50%;display:inline-grid;place-items:center}
+.prodcell i svg{width:9px;height:9px;stroke:#fff}
+
+.about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 32px;border-top:1px solid var(--rule);padding-top:16px}
+.about h2{grid-column:1/-1}
+.about h3{font-size:13px;margin:0 0 4px;font-weight:700}
+.about p,.about li{font-size:13px;color:var(--ink-2);margin:0 0 8px;max-width:72ch}
+.about ul{padding-left:18px;margin:0}
+.about a{color:var(--ink)}
+.about .warnbox{grid-column:1/-1;border:1px solid var(--warn);border-radius:var(--r);padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start}
+.about .warnbox svg{width:18px;height:18px;stroke:var(--warn)}
+@media (max-width:760px){.about{grid-template-columns:minmax(0,1fr)}}
+
+/* tooltip */
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface);border:1px solid var(--ink);border-radius:var(--r);padding:8px 10px;font-size:12px;max-width:280px;box-shadow:0 6px 20px rgba(0,0,0,.15);display:none}
+.tip .t{font-weight:700;font-size:13px;margin-bottom:2px}
+.tip .m{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.tip .r{display:flex;justify-content:space-between;gap:14px}
+.tip .r span:last-child{font-family:var(--f-mono)}
+.tip .mix{display:flex;height:7px;gap:2px;margin:6px 0 3px;border-radius:2px;overflow:hidden}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion: reduce){ .country{transition:none} }
+</style>
+
+<div class="wrap">
+  <header class="mast">
+    <div>
+      <h1>Trade Currents <span>1990–2025</span></h1>
+      <p>How goods flow between 40 economies that together account for most world trade, and how tariffs, trade agreements, sanctions and shocks redirect them. Pick a year, a product or a country.</p>
+    </div>
+    <div class="mast-actions">
+      <button class="btn" id="tourBtn" type="button"></button>
+      <button class="btn ghost" id="aboutBtn" type="button"></button>
+    </div>
+  </header>
+
+  <div class="controls" role="toolbar" aria-label="Map filters">
+    <div class="chips" id="chips" role="group" aria-label="Product"></div>
+    <label class="sel" for="metric">Shade map by
+      <select id="metric">
+        <option value="balance">Trade balance, % of GDP</option>
+        <option value="open">Trade openness, % of GDP</option>
+        <option value="exports">Exports, US$</option>
+      </select>
+    </label>
+    <label class="sel" for="economy">Economy
+      <select id="economy"><option value="">World view</option></select>
+    </label>
+  </div>
+
+  <div class="main">
+    <div class="stage">
+      <div class="mapbox" id="mapbox">
+          <svg id="mapBase" aria-label="World map of trade flows" role="img"></svg>
+          <canvas id="arcs" aria-hidden="true"></canvas>
+          <canvas id="parts" aria-hidden="true"></canvas>
+          <svg id="mapTop" aria-hidden="true"></svg>
+          <div class="zoombar" title="Ctrl or ⌘ + scroll to zoom">
+            <button type="button" id="zin" aria-label="Zoom in"></button>
+            <button type="button" id="zout" aria-label="Zoom out"></button>
+            <button type="button" id="zreset" aria-label="Reset zoom"></button>
+          </div>
+          <div class="note-banner" id="banner" hidden></div>
+          <div class="legend" id="legend"></div>
+      </div>
+      <div class="tour" id="tour" role="region" aria-live="polite" aria-label="Guided tour"></div>
+      <div class="timeline">
+        <div class="yearbox">
+          <button class="play" id="play" type="button" aria-label="Play timeline"></button>
+          <div>
+            <div class="yr" id="yr">2024</div>
+          </div>
+          <div class="yr-sub" id="yrsub"></div>
+        </div>
+        <svg id="tl" role="slider" tabindex="0" aria-label="Year" aria-valuemin="1990" aria-valuemax="2025"></svg>
+      </div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+
+  <section class="ledger" aria-labelledby="ledH">
+    <div class="ledger-h">
+      <div>
+        <h2 id="ledH">Who gains, who pays</h2>
+        <p class="sub" id="ledSub"></p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Ledger view">
+        <button role="tab" id="tabE" aria-selected="true" type="button">Economies</button>
+        <button role="tab" id="tabC" aria-selected="false" type="button">Busiest corridors</button>
+      </div>
+    </div>
+    <div class="tscroll" id="ledger"></div>
+  </section>
+
+  <section class="about" id="about" aria-labelledby="aboutH">
+    <h2 id="aboutH">About the data</h2>
+    <div class="warnbox"><span id="warnIcon"></span><div>
+      <h3>Read this before citing a number</h3>
+      <p>Country totals (GDP, exports, imports, product mix, services) are World Bank data. The <b>country-to-country corridor values are approximations.</b> The build environment could not reach the IMF, UN Comtrade or OECD servers, so each corridor is a curated share of the exporter's goods exports, compiled from national customs statistics (US Census, China Customs, Eurostat, Japan MoF, Korea KITA, Taiwan MoF and IMF Direction of Trade releases), rounded and interpolated between anchor years. Expect errors of roughly ±10–20% on any single corridor-year. Corridors that touch Vietnam or Bangladesh use CEPII BACI values for 2000–2024. Swapping in the IMF's bilateral series is a one-file change.</p>
+    </div></div>
+    <div>
+      <h3>Sources</h3>
+      <ul>
+        <li>World Bank, World Development Indicators, snapshot of 18 Oct 2026 via the <a href="https://github.com/open-numbers/ddf--open_numbers--world_development_indicators" target="_blank" rel="noopener">Open Numbers mirror</a> (CC BY 4.0): GDP, exports and imports of goods and services, merchandise product shares (SITC), services by type (EBOPS), current account.</li>
+        <li>CEPII BACI (HS92, V202601), partner totals for Vietnam and Bangladesh, from the <a href="https://github.com/Astra-lele/trade-data-explorer" target="_blank" rel="noopener">Trade Data Explorer snapshot</a> (Etalab 2.0).</li>
+        <li>Taiwan is not covered by the World Bank. Its figures are rounded from DGBAS and Ministry of Finance releases and are marked as approximate.</li>
+        <li>Event dates and descriptions come from the public record (WTO, USTR, European Council, UNWTO, Suez Canal Authority).</li>
+        <li>Country shapes from Natural Earth via world-atlas 2.0.2. Icons from Lucide (ISC).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Method</h3>
+      <ul>
+        <li><b>Balance</b> is exports minus imports of goods and services (national accounts), as a share of GDP. Positive is a surplus.</li>
+        <li><b>Effect on GDP growth</b> is the change in net exports divided by the previous year's GDP: how much the trade balance alone added to, or took away from, nominal GDP growth.</li>
+        <li><b>Product mix of a corridor</b> follows the exporter's overall goods mix, the World Bank's SITC groups: food and farm (0, 1, 4 and 2 minus 22, 27, 28), fuels (3), ores and metals (27, 28, 68), manufactures (5–8 minus 68). It is a proportional allocation, not a measured breakdown.</li>
+        <li><b>Services</b> have no partner breakdown here. They appear as each economy's totals by type: transport, travel, insurance and finance, and ICT and other business services.</li>
+        <li><b>2025 is preliminary.</b> It uses first-release World Bank figures. Corridor shares are carried over from 2024 except on routes the 2025 tariffs visibly moved.</li>
+        <li>Russia and Ukraine start in 1992. Hong Kong is not tracked, so goods China ships through Hong Kong count as "other partners".</li>
+      </ul>
+    </div>
+  </section>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+const DATA = __DATA__;
+const TOPO = __TOPO__;
+const ICON = __ICONS__;
+</script>
+<script>
+(function(){
+"use strict";
+/* ---------------- basics ---------------- */
+const Y0 = 1990, Y1 = 2025, PRE = DATA.prelim;
+const YEARS = DATA.years;
+const yi = y => y - Y0;
+const $ = s => document.querySelector(s);
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C = Object.fromEntries(DATA.countries.map(c => [c.id, c]));
+const IND = DATA.ind;
+const FLOWS = DATA.flows.map(f => Object.assign(f, {key: f.e + '>' + f.i}));
+const FMAP = new Map(FLOWS.map(f => [f.key, f]));
+const EVENTS = DATA.events;
+const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
+const TOUR = DATA.tour;
+const GOODS = ['food','fuel','ores','manuf'];
+const PROD = {
+  all:   {label:'All goods', icon:'container'},
+  food:  {label:'Food & farm', icon:'wheat', code:'SITC 0+1+4, 2 (part)'},
+  fuel:  {label:'Fuels', icon:'flame', code:'SITC 3'},
+  ores:  {label:'Ores & metals', icon:'pickaxe', code:'SITC 27+28+68'},
+  manuf: {label:'Manufactures', icon:'factory', code:'SITC 5–8 excl. 68'},
+  services: {label:'Services', icon:'plane', code:'EBOPS 2010'},
+};
+const SVC = {tran:{label:'Transport', icon:'ship'}, trvl:{label:'Travel', icon:'plane'}, insf:{label:'Insurance & finance', icon:'landmark'}, ict:{label:'ICT & business', icon:'laptop'}};
+const EVTYPE = {
+  tariff:{label:'Tariff war', icon:'badge-percent'},
+  agreement:{label:'Trade agreement', icon:'handshake'},
+  sanctions:{label:'Sanctions & conflict', icon:'ban'},
+  shock:{label:'Shock or exit', icon:'zap'},
+};
+const svgIcon = (n, cls='') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||''}</svg>`;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pcolorVar = p => ({food:'--c-food',fuel:'--c-fuel',ores:'--c-ores',manuf:'--c-manuf',services:'--c-svc',hitech:'--c-manuf'})[p];
+
+function fmt$(bn, signed=false){
+  if (bn == null || isNaN(bn)) return '—';
+  const s = signed ? (bn > 0 ? '+' : bn < 0 ? '−' : '') : (bn < 0 ? '−' : '');
+  const a = Math.abs(bn);
+  let t;
+  if (a >= 1000) t = '$' + (a/1000).toFixed(a >= 10000 ? 1 : 2) + 'T';
+  else if (a >= 100) t = '$' + a.toFixed(0) + 'B';
+  else if (a >= 10) t = '$' + a.toFixed(1) + 'B';
+  else if (a >= 1) t = '$' + a.toFixed(1) + 'B';
+  else t = '$' + (a*1000).toFixed(0) + 'M';
+  return s + t;
+}
+const fmtPct = (v, d=1, signed=false) => v == null || isNaN(v) ? '—' : (signed && v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%';
+const fmtPP = v => v == null || isNaN(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1) + ' pp';
+const val = (iso, k, y) => { const a = IND[iso] && IND[iso][k]; return a ? a[yi(y)] : null; };
+
+/* ---------------- derived data ---------------- */
+function comp(iso, y, side='cx'){
+  const c = IND[iso][side]; const o = {}; let s = 0;
+  for (const k of GOODS){ const v = c && c[k] ? c[k][yi(y)] : null; o[k] = v == null ? 0 : Math.max(0, v); s += o[k]; }
+  if (s <= 0){ return {food:0, fuel:0, ores:0, manuf:1}; }
+  for (const k of GOODS) o[k] /= s;
+  return o;
+}
+function techShare(iso, y){
+  const t = IND[iso].tech; if (!t) return 0.2;
+  let v = t[yi(y)];
+  if (v == null){ // hold nearest year (series starts 2007) for icon mix only
+    for (let d = 1; d < 36 && v == null; d++){ v = t[yi(y)+d] != null ? t[yi(y)+d] : (t[yi(y)-d] != null ? t[yi(y)-d] : null); }
+  }
+  return v == null ? 0.2 : v/100;
+}
+function flowVal(f, y, p){
+  const v = f.v[yi(y)];
+  if (v == null) return 0;
+  if (p === 'all' || p === 'services') return v;
+  return v * comp(f.e, y)[p];
+}
+const maxByProd = {};
+for (const p of ['all', ...GOODS]){
+  let m = 0;
+  for (const f of FLOWS) for (const y of YEARS){ const v = flowVal(f, y, p); if (v > m) m = v; }
+  maxByProd[p] = m;
+}
+let maxExports = 0;
+for (const c of DATA.countries) for (const y of YEARS){ const v = val(c.id,'x',y); if (v > maxExports) maxExports = v; }
+let maxSvc = 0;
+for (const c of DATA.countries) for (const y of YEARS){ const v = val(c.id,'xs',y); if (v > maxSvc) maxSvc = v; }
+
+function balancePct(iso, y, p='all'){
+  const g = val(iso,'gdp',y); if (!g) return null;
+  if (p === 'all'){ const x = val(iso,'x',y), m = val(iso,'m',y); return x == null || m == null ? null : 100*(x-m)/g; }
+  if (p === 'services'){ const x = val(iso,'xs',y), m = val(iso,'ms',y); return x == null || m == null ? null : 100*(x-m)/g; }
+  const xg = val(iso,'xg',y), mg = val(iso,'mg',y); if (xg == null || mg == null) return null;
+  return 100*(xg*comp(iso,y,'cx')[p] - mg*comp(iso,y,'cm')[p])/g;
+}
+function openness(iso, y){ const g = val(iso,'gdp',y), x = val(iso,'x',y), m = val(iso,'m',y); return g && x != null && m != null ? 100*(x+m)/g : null; }
+function nxContribution(iso, y){
+  if (y <= Y0) return null;
+  const nx1 = val(iso,'x',y) - val(iso,'m',y), nx0 = val(iso,'x',y-1) - val(iso,'m',y-1), g0 = val(iso,'gdp',y-1);
+  if ([nx1,nx0,g0].some(v => v == null || isNaN(v)) || !g0) return null;
+  return 100*(nx1-nx0)/g0;
+}
+function partners(iso, y, dir){ // dir 'x' exports to, 'm' imports from
+  const list = [];
+  for (const f of FLOWS){
+    if (dir === 'x' && f.e === iso){ const v = f.v[yi(y)]; if (v) list.push({iso:f.i, v, key:f.key}); }
+    if (dir === 'm' && f.i === iso){ const v = f.v[yi(y)]; if (v) list.push({iso:f.e, v, key:f.key}); }
+  }
+  list.sort((a,b) => b.v - a.v);
+  const tot = dir === 'x' ? (val(iso,'mx',y) || val(iso,'xg',y)) : (val(iso,'mm',y) || val(iso,'mg',y));
+  list.forEach(d => d.share = tot ? 100*d.v/tot : null);
+  return {list, tot};
+}
+function worldVal(k, y){ const a = DATA.world[k]; return a ? a[yi(y)] : null; }
+
+/* ---------------- state ---------------- */
+const state = {year: 2024, yf: 2024, product: 'all', metric: 'balance', focus: null, corridor: null, event: null, tour: -1, tourInvite: true, playing: false, highlight: new Set(), ledger: 'E', sort: {k:'bal', dir:-1}};
+
+/* ---------------- map setup ---------------- */
+const mapbox = $('#mapbox');
+const base = d3.select('#mapBase'), top = d3.select('#mapTop');
+const arcsCv = $('#arcs'), partsCv = $('#parts');
+const actx = arcsCv.getContext('2d'), pctx = partsCv.getContext('2d');
+const world = topojson.feature(TOPO, TOPO.objects.countries);
+world.features = world.features.filter(f => f.id !== '010');
+const byNum = Object.fromEntries(DATA.countries.map(c => [c.n, c.id]));
+const projection = d3.geoNaturalEarth1().rotate([-10, 0]).precision(0.3);
+const geoPath = d3.geoPath(projection);
+let W = 800, H = 420, dpr = Math.max(1, window.devicePixelRatio || 1);
+let zt = d3.zoomIdentity;
+const gZoom = base.append('g');
+const seaPath = gZoom.append('path').attr('class','sea');
+const gratPath = gZoom.append('path').attr('class','grat');
+const countrySel = gZoom.append('g').selectAll('path').data(world.features).join('path')
+  .attr('class', d => 'country' + (byNum[d.id] ? ' tracked' : ''))
+  .attr('data-iso', d => byNum[d.id] || null);
+const gNodes = top.append('g');
+const nodeSel = gNodes.selectAll('g').data(DATA.countries).join('g').attr('class','node').attr('data-iso', d => d.id);
+nodeSel.append('circle').attr('class','svc').attr('r',0);
+nodeSel.append('circle').attr('class','core');
+nodeSel.append('text').attr('dx', 6).attr('dy', 3.5).text(d => d.id);
+const gLabels = top.append('g');
+
+let arcGeo = new Map(); // key -> {pts:[[x,y]|null], cum:[], len}
+let nodeXY = {};
+
+function layout(){
+  W = Math.max(300, mapbox.clientWidth);
+  projection.fitWidth(W - 8, {type:'FeatureCollection', features: world.features});
+  const b = geoPath.bounds({type:'FeatureCollection', features: world.features});
+  const tr = projection.translate();
+  projection.translate([tr[0] + 4, tr[1] - b[0][1] + 6]);
+  H = Math.round(b[1][1] - b[0][1] + 12);
+  mapbox.style.height = H + 'px';
+  for (const el of [base.node(), top.node()]){ el.setAttribute('width', W); el.setAttribute('height', H); el.setAttribute('viewBox', `0 0 ${W} ${H}`); }
+  dpr = Math.max(1, window.devicePixelRatio || 1);
+  for (const cv of [arcsCv, partsCv]){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  seaPath.attr('d', geoPath({type:'Sphere'}));
+  gratPath.attr('d', geoPath(d3.geoGraticule10()));
+  countrySel.attr('d', geoPath);
+  nodeXY = {};
+  for (const c of DATA.countries) nodeXY[c.id] = projection([c.lon, c.lat]);
+  arcGeo = new Map();
+  for (const f of FLOWS) arcGeo.set(f.key, buildArc(C[f.e], C[f.i]));
+  zoom.extent([[0,0],[W,H]]).translateExtent([[0,0],[W,H]]);
+  applyZoom();
+  buildSprites();
+  drawTimeline();
+  redrawArcs(); resetParticles();
+}
+
+function buildArc(a, b){
+  let la = a.lon - 10, lb = b.lon - 10;
+  const norm = v => ((v + 540) % 360) - 180;
+  la = norm(la); lb = norm(lb);
+  let d = lb - la; if (d > 180) lb -= 360; else if (d < -180) lb += 360;
+  const dx = lb - la, dy = b.lat - a.lat, L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L; // left normal
+  const bulge = Math.min(0.2 * L, 20);
+  const N = Math.max(12, Math.min(64, Math.round(L / 2.5)));
+  const pts = []; let prev = null;
+  for (let k = 0; k <= N; k++){
+    const t = k / N, s = Math.sin(Math.PI * t) * bulge;
+    const lam = la + dx * t + nx * s, phi = Math.max(-84, Math.min(84, a.lat + dy * t + ny * s));
+    const p = projection([lam + 10, phi]);
+    if (prev && Math.abs(p[0] - prev[0]) > W * 0.45) pts.push(null);
+    pts.push(p); prev = p;
+  }
+  const cum = [0]; let len = 0;
+  for (let k = 1; k < pts.length; k++){
+    const p = pts[k], q = pts[k-1];
+    if (p && q) len += Math.hypot(p[0]-q[0], p[1]-q[1]);
+    cum.push(len);
+  }
+  // midpoint for labels
+  let mid = null; for (let k = 0; k < pts.length; k++){ if (pts[k] && cum[k] >= len/2){ mid = pts[k]; break; } }
+  return {pts, cum, len, mid};
+}
+function pointAt(g, t){
+  const target = t * g.len; const cum = g.cum, pts = g.pts;
+  let lo = 0, hi = cum.length - 1;
+  while (lo < hi){ const m = (lo + hi) >> 1; if (cum[m] < target) lo = m + 1; else hi = m; }
+  const k = Math.max(1, lo);
+  const p = pts[k], q = pts[k-1];
+  if (!p || !q) return p || q;
+  const seg = cum[k] - cum[k-1] || 1, u = (target - cum[k-1]) / seg;
+  return [q[0] + (p[0]-q[0])*u, q[1] + (p[1]-q[1])*u];
+}
+
+/* zoom */
+const zoom = d3.zoom().scaleExtent([1, 8]).on('zoom', ev => { zt = ev.transform; applyZoom(); redrawArcs(); if (reduceMotion) drawParticles(0); });
+zoom.filter(ev => ev.type === 'wheel' ? (ev.ctrlKey || ev.metaKey) : ev.type === 'touchstart' ? ev.touches.length > 1 : (!ev.ctrlKey && !ev.button));
+d3.select(mapbox).call(zoom).on('dblclick.zoom', null);
+mapbox.style.touchAction = 'pan-x pan-y';
+function applyZoom(){
+  gZoom.attr('transform', zt.toString());
+  nodeSel.attr('transform', d => { const p = nodeXY[d.id] || [0,0]; return `translate(${zt.applyX(p[0])},${zt.applyY(p[1])})`; });
+  updateNodes();
+}
+$('#zin').innerHTML = svgIcon('plus'); $('#zout').innerHTML = svgIcon('minus'); $('#zreset').innerHTML = svgIcon('rotate-ccw');
+$('#zin').onclick = () => d3.select(mapbox).transition().duration(300).call(zoom.scaleBy, 1.6);
+$('#zout').onclick = () => d3.select(mapbox).transition().duration(300).call(zoom.scaleBy, 1/1.6);
+$('#zreset').onclick = () => d3.select(mapbox).transition().duration(300).call(zoom.transform, d3.zoomIdentity);
+
+/* ---------------- choropleth ---------------- */
+const DIV_BINS = [-8,-4,-1.5,1.5,4,8];
+const DIV_VARS = ['--d-n3','--d-n2','--d-n1','--d-0','--d-p1','--d-p2','--d-p3'];
+const OPEN_BINS = [30,50,70,100,150];
+const EXP_BINS = [50,150,400,1000,2000];
+const SEQ_VARS = ['--s1','--s2','--s3','--s4','--s5','--s6'];
+function binIdx(v, bins){ let i = 0; while (i < bins.length && v >= bins[i]) i++; return i; }
+function metricValue(iso, y){
+  if (state.metric === 'balance') return balancePct(iso, y, state.product);
+  if (state.metric === 'open') return openness(iso, y);
+  if (state.product === 'services') return val(iso,'xs',y);
+  if (state.product === 'all') return val(iso,'x',y);
+  const xg = val(iso,'xg',y); return xg == null ? null : xg * comp(iso,y,'cx')[state.product];
+}
+function colorFor(iso){
+  const v = metricValue(iso, state.year);
+  if (v == null) return 'var(--land)';
+  if (state.metric === 'balance') return `var(${DIV_VARS[binIdx(v, DIV_BINS)]})`;
+  if (state.metric === 'open') return `var(${SEQ_VARS[binIdx(v, OPEN_BINS)]})`;
+  return `var(${SEQ_VARS[binIdx(v, EXP_BINS)]})`;
+}
+function paintCountries(){
+  countrySel.style('fill', d => byNum[d.id] ? colorFor(byNum[d.id]) : 'var(--land)')
+    .classed('focus', d => byNum[d.id] && byNum[d.id] === state.focus);
+  drawLegend();
+}
+function drawLegend(){
+  const el = $('#legend');
+  const pl = PROD[state.product].label.toLowerCase();
+  let ttl, ramp, labels;
+  if (state.metric === 'balance'){
+    ttl = state.product === 'all' ? 'Trade balance, goods & services, % of GDP' : state.product === 'services' ? 'Services balance, % of GDP' : `${PROD[state.product].label} balance, % of GDP`;
+    ramp = DIV_VARS; labels = ['deficit','−8','−4','−1.5','+1.5','+4','+8','surplus'];
+  } else if (state.metric === 'open'){
+    ttl = 'Exports + imports, % of GDP'; ramp = SEQ_VARS; labels = ['0','30','50','70','100','150','+'];
+  } else {
+    ttl = state.product === 'all' ? 'Exports of goods & services, US$' : `Exports of ${pl}, US$`; ramp = SEQ_VARS; labels = ['$0','50B','150B','400B','1T','2T','+'];
+  }
+  const sp = ramp.map(v => `<span style="background:var(${v})"></span>`).join('');
+  const lab = state.metric === 'balance'
+    ? `<div class="ramp-l"><span>${labels[0]}</span><span>−4</span><span>0</span><span>+4</span><span>${labels[7]}</span></div>`
+    : `<div class="ramp-l">${labels.filter((_,i)=> i%2===0 || i===labels.length-1).map(l=>`<span>${l}</span>`).join('')}</div>`;
+  const wRow = state.product === 'services'
+    ? `<div class="row"><span><svg width="14" height="14" style="vertical-align:-3px"><circle cx="7" cy="7" r="6" fill="var(--c-svc)" fill-opacity=".22" stroke="var(--c-svc)"/></svg> services exports</span></div>`
+    : `<div class="row"><span>Arc width = goods value</span><span class="mono">${arcWidthLegend()}</span></div>`;
+  el.innerHTML = `<div class="ttl">${ttl}</div><div class="ramp">${sp}</div>${lab}<div class="row"><span><i class="sw" style="background:var(--land)"></i>not tracked</span></div>${wRow}`;
+}
+function arcWidthLegend(){
+  const m = maxByProd[state.product === 'services' ? 'all' : state.product];
+  const a = niceRound(m*0.06), b = niceRound(m*0.5);
+  const w1 = arcW(a, m).toFixed(1), w2 = arcW(b, m).toFixed(1);
+  const lf = v => v >= 1000 ? '$' + (v/1000) + 'T' : '$' + v + 'B';
+  return `<svg width="150" height="14" style="vertical-align:-3px"><line x1="4" x2="22" y1="7" y2="7" stroke="rgb(${css('--arc-rgb')})" stroke-opacity=".6" stroke-width="${w1}" stroke-linecap="round"/><text x="28" y="10.5" font-size="10" style="fill:var(--ink-2)">${lf(a)}</text><line x1="80" x2="98" y1="7" y2="7" stroke="rgb(${css('--arc-rgb')})" stroke-opacity=".6" stroke-width="${w2}" stroke-linecap="round"/><text x="106" y="10.5" font-size="10" style="fill:var(--ink-2)">${lf(b)}</text></svg>`;
+}
+function niceRound(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); return Math.round(v/p)*p; }
+const arcW = (v, m) => 0.5 + 9 * Math.sqrt(Math.max(0, v) / m);
+
+/* ---------------- arcs & particles ---------------- */
+let visible = []; // [{f, v, w, hl}]
+function computeVisible(){
+  const y0 = Math.floor(state.yf), y1 = Math.min(Y1, y0 + 1), fr = state.yf - y0;
+  const p = state.product;
+  const out = [];
+  if (p === 'services'){ visible = []; return; }
+  const m = maxByProd[p];
+  for (const f of FLOWS){
+    if (state.focus && f.e !== state.focus && f.i !== state.focus) continue;
+    if (state.corridor && !(f.key === state.corridor || f.key === revKey(state.corridor))) continue;
+    const v = fr > 0 ? flowVal(f, y0, p)*(1-fr) + flowVal(f, y1, p)*fr : flowVal(f, y0, p);
+    if (v <= 0) continue;
+    out.push({f, v, hl: state.highlight.has(f.key)});
+  }
+  out.sort((a,b) => b.v - a.v);
+  let lim = state.focus || state.corridor ? 80 : 170;
+  const minV = state.focus || state.corridor ? m*0.0006 : m*0.004;
+  visible = out.filter((d,i) => (i < lim && d.v >= minV) || d.hl);
+  for (const d of visible) d.w = arcW(d.v, m);
+}
+const revKey = k => k.split('>').reverse().join('>');
+function redrawArcs(){
+  computeVisible();
+  actx.setTransform(dpr,0,0,dpr,0,0);
+  actx.clearRect(0,0,W,H);
+  const rgb = css('--arc-rgb');
+  const anyHl = state.highlight.size > 0;
+  const ordered = visible.slice().sort((a,b) => (a.hl - b.hl) || (a.v - b.v));
+  actx.lineCap = 'round';
+  for (const d of ordered){
+    const g = arcGeo.get(d.f.key); if (!g) continue;
+    const alpha = anyHl ? (d.hl ? 0.85 : 0.07) : (state.focus || state.corridor ? 0.45 : 0.26);
+    actx.strokeStyle = `rgba(${rgb},${alpha})`;
+    actx.lineWidth = d.w * (d.hl ? 1.15 : 1) * Math.pow(zt.k, 0.25);
+    actx.beginPath(); let pen = false;
+    for (const p of g.pts){
+      if (!p){ pen = false; continue; }
+      const x = zt.applyX(p[0]), y = zt.applyY(p[1]);
+      if (!pen){ actx.moveTo(x, y); pen = true; } else actx.lineTo(x, y);
+    }
+    actx.stroke();
+  }
+  // selective direct labels on highlighted or focused corridors
+  const lab = anyHl ? ordered.filter(d => d.hl).slice(-6) : (state.focus || state.corridor ? ordered.slice(-5) : []);
+  actx.font = `500 10.5px ${css('--f-mono')}`;
+  actx.textBaseline = 'middle';
+  const placed = [];
+  for (const d of lab.reverse()){
+    const g = arcGeo.get(d.f.key); if (!g || !g.mid) continue;
+    const x = zt.applyX(g.mid[0]), y = zt.applyY(g.mid[1]);
+    const t = `${d.f.e}→${d.f.i} ${fmt$(d.v)}`;
+    const tw = actx.measureText(t).width + 10;
+    if (placed.some(r => Math.abs(r[0]-x) < (r[2]+tw)/2 && Math.abs(r[1]-y) < 16)) continue;
+    if (x - tw/2 < 2 || x + tw/2 > W - 2) continue;
+    if (x + tw/2 > W - 52 && y < 120) continue;
+    placed.push([x,y,tw]);
+    actx.fillStyle = css('--surface'); actx.strokeStyle = `rgba(${rgb},.5)`; actx.lineWidth = 1;
+    roundRect(actx, x - tw/2, y - 8, tw, 16, 8); actx.fill(); actx.stroke();
+    actx.fillStyle = css('--ink'); actx.textAlign = 'center'; actx.fillText(t, x, y + .5);
+  }
+}
+function roundRect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+/* sprites: coloured badge + white icon */
+const SPR = {}; const SPR_CSS = 15;
+function buildSprites(){
+  const cats = {food:'wheat', fuel:'flame', ores:'pickaxe', manuf:'factory', hitech:'cpu'};
+  const S = Math.round(SPR_CSS * dpr);
+  for (const [k, ic] of Object.entries(cats)){
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const c = cv.getContext('2d');
+    c.fillStyle = css(pcolorVar(k)); c.strokeStyle = css('--surface'); c.lineWidth = 1.6*dpr;
+    c.beginPath(); c.arc(S/2, S/2, S/2 - 1.2*dpr, 0, Math.PI*2); c.fill(); c.stroke();
+    SPR[k] = cv;
+    const img = new Image();
+    img.onload = () => { const pad = S*0.24; c.drawImage(img, pad, pad, S - 2*pad, S - 2*pad); if (reduceMotion) drawParticles(0); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[ic]}</svg>`);
+  }
+}
+let particles = [];
+function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
+function resetParticles(){
+  particles = [];
+  const p = state.product; if (p === 'services') { drawParticles(0); return; }
+  const m = maxByProd[p];
+  const y = state.year; let shown = 0;
+  for (const d of visible){
+    const g = arcGeo.get(d.f.key); if (!g || g.len < 4) continue;
+    if (++shown > 110) break;
+    const n = Math.max(1, Math.min(10, Math.round(Math.sqrt(d.v / m) * 10)));
+    const mix = comp(d.f.e, y); const tech = techShare(d.f.e, y);
+    for (let j = 0; j < n; j++){
+      const u = hash(d.f.key + ':' + j), u2 = hash(j + '#' + d.f.key);
+      let cat = p;
+      if (p === 'all'){ let acc = 0; cat = 'manuf'; for (const k of GOODS){ acc += mix[k]; if (u <= acc){ cat = k; break; } } }
+      if (cat === 'manuf' && u2 < tech) cat = 'hitech';
+      particles.push({g, key: d.f.key, t0: reduceMotion ? (j + 0.5)/n : hash('t' + j + d.f.key), sp: (26 + 14*u2) / Math.max(40, g.len), cat});
+    }
+  }
+  if (reduceMotion) drawParticles(0);
+}
+let lastT = 0, clock = 0;
+function drawParticles(dt){
+  clock += dt;
+  pctx.setTransform(dpr,0,0,dpr,0,0);
+  pctx.clearRect(0,0,W,H);
+  const anyHl = state.highlight.size > 0;
+  const s = SPR_CSS * (zt.k > 2 ? 1.1 : 1);
+  for (const q of particles){
+    const t = ((q.t0 + clock * q.sp) % 1 + 1) % 1;
+    const p = pointAt(q.g, t); if (!p) continue;
+    const x = zt.applyX(p[0]), y = zt.applyY(p[1]);
+    if (x < -10 || y < -10 || x > W + 10 || y > H + 10) continue;
+    let a = Math.min(1, t / 0.08, (1 - t) / 0.08);
+    if (anyHl && !state.highlight.has(q.key)) a *= 0.18;
+    pctx.globalAlpha = Math.max(0, a);
+    pctx.drawImage(SPR[q.cat], x - s/2, y - s/2, s, s);
+  }
+  pctx.globalAlpha = 1;
+}
+function frame(ts){
+  const dt = lastT ? Math.min(0.05, (ts - lastT)/1000) : 0; lastT = ts;
+  if (!reduceMotion && !document.hidden) drawParticles(dt);
+  requestAnimationFrame(frame);
+}
+
+/* nodes */
+function updateNodes(){
+  const y = state.year, svc = state.product === 'services';
+  const r = d => 2.2 + 8 * Math.sqrt(Math.max(0, val(d.id,'x',y) || 0) / maxExports);
+  const k = zt.k;
+  const ranked = DATA.countries.map(d => [d.id, val(d.id,'x',y) || 0]).sort((a,b) => b[1]-a[1]).map(d => d[0]);
+  const showLabel = new Set(k >= 2.2 ? ranked : ranked.slice(0, k >= 1.5 ? 26 : 16));
+  const touch = new Set();
+  if (state.focus){ touch.add(state.focus); for (const d of visible){ touch.add(d.f.e); touch.add(d.f.i); } }
+  if (state.corridor){ state.corridor.split('>').forEach(i => touch.add(i)); }
+  nodeSel.classed('focus', d => d.id === state.focus || (state.corridor && state.corridor.startsWith(d.id + '>')))
+    .classed('dim', d => (state.focus || state.corridor) && !touch.has(d.id));
+  nodeSel.select('circle.core').attr('r', d => (val(d.id,'x',y) == null ? 0 : r(d)));
+  nodeSel.select('circle.svc').attr('r', d => svc ? 3 + 26 * Math.sqrt(Math.max(0, val(d.id,'xs',y) || 0) / maxSvc) * Math.pow(k, 0.3) : 0);
+  nodeSel.select('text').attr('display', d => (showLabel.has(d.id) || d.id === state.focus || touch.has(d.id)) && val(d.id,'x',y) != null ? null : 'none').attr('dx', d => r(d) + 3);
+}
+
+/* ---------------- hit testing & tooltip ---------------- */
+const tip = $('#tip');
+function showTip(html, ev){
+  tip.innerHTML = html; tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+function nearestArc(mx, my){
+  const bx = zt.invertX(mx), by = zt.invertY(my), tol = 7 / zt.k;
+  let best = null, bd = tol;
+  for (const d of visible){
+    const g = arcGeo.get(d.f.key); if (!g) continue;
+    for (let k = 1; k < g.pts.length; k++){
+      const a = g.pts[k-1], b = g.pts[k]; if (!a || !b) continue;
+      const dd = segDist(bx, by, a, b);
+      if (dd < bd + (d.w/2)/zt.k * 0.5){ if (dd < bd){ bd = dd; best = d; } }
+    }
+  }
+  return best;
+}
+function segDist(px, py, a, b){
+  const vx = b[0]-a[0], vy = b[1]-a[1]; const L = vx*vx + vy*vy || 1;
+  let t = ((px-a[0])*vx + (py-a[1])*vy)/L; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (a[0]+t*vx), py - (a[1]+t*vy));
+}
+function nearestNode(mx, my){
+  let best = null, bd = 12;
+  for (const c of DATA.countries){
+    const p = nodeXY[c.id]; if (!p || val(c.id,'x',state.year) == null) continue;
+    const d = Math.hypot(zt.applyX(p[0]) - mx, zt.applyY(p[1]) - my);
+    if (d < bd){ bd = d; best = c.id; }
+  }
+  return best;
+}
+function mixBar(iso, y){
+  const m = comp(iso, y);
+  return `<div class="mix">${GOODS.map(k => `<span style="flex:${m[k]};background:var(${pcolorVar(k)})"></span>`).join('')}</div>`;
+}
+function countryTip(iso){
+  const y = state.year, b = balancePct(iso, y);
+  const x = val(iso,'x',y), m = val(iso,'m',y);
+  return `<div class="t">${C[iso].name}</div><div class="m">${y}${y===PRE?' · preliminary':''}${C[iso].approx?' · approx.':''}</div>
+  <div class="r"><span>Exports</span><span>${fmt$(x)}</span></div><div class="r"><span>Imports</span><span>${fmt$(m)}</span></div>
+  <div class="r"><span>Balance</span><span>${fmt$(x-m, true)} (${fmtPct(b,1,true)} of GDP)</span></div>
+  <div class="m" style="margin-top:4px">Goods export mix</div>${mixBar(iso, y)}`;
+}
+function arcTip(d){
+  const f = d.f, y = state.year, rev = FMAP.get(revKey(f.key));
+  const sh = 100 * f.v[yi(y)] / (val(f.e,'mx',y) || val(f.e,'xg',y));
+  return `<div class="t">${C[f.e].name} → ${C[f.i].name}</div><div class="m">${y} · goods, exporter-reported${f.s==='baci'?' · BACI':' · approx.'}</div>
+  <div class="r"><span>${state.product==='all'?'Goods':PROD[state.product].label}</span><span>${fmt$(d.v)}</span></div>
+  <div class="r"><span>Share of ${C[f.e].name}'s goods exports</span><span>${fmtPct(sh)}</span></div>
+  ${rev ? `<div class="r"><span>Reverse flow</span><span>${fmt$(rev.v[yi(y)])}</span></div>` : ''}
+  <div class="m" style="margin-top:4px">Product mix (exporter's overall)</div>${mixBar(f.e, y)}<div class="m">Click for the corridor's history</div>`;
+}
+let downXY = null;
+mapbox.addEventListener('pointerdown', e => { downXY = [e.clientX, e.clientY]; });
+mapbox.addEventListener('pointermove', e => {
+  if (e.buttons) { hideTip(); return; }
+  const r = mapbox.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const n = nearestNode(mx, my);
+  if (n){ showTip(countryTip(n), e); mapbox.style.cursor = 'pointer'; return; }
+  const a = nearestArc(mx, my);
+  if (a){ showTip(arcTip(a), e); mapbox.style.cursor = 'pointer'; return; }
+  const iso = e.target && e.target.getAttribute && e.target.getAttribute('data-iso');
+  if (iso && C[iso]){ showTip(countryTip(iso), e); mapbox.style.cursor = 'pointer'; return; }
+  if (e.target && e.target.classList && e.target.classList.contains('country')){ const nm = e.target.__data__ && e.target.__data__.properties.name; showTip(`<div class="t">${nm}</div><div class="m">Not among the 40 tracked economies</div>`, e); mapbox.style.cursor = 'grab'; return; }
+  hideTip(); mapbox.style.cursor = 'grab';
+});
+mapbox.addEventListener('pointerleave', hideTip);
+mapbox.addEventListener('click', e => {
+  if (downXY && Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 5) return;
+  if (e.target.closest('.zoombar,.legend,.tour')) return;
+  const r = mapbox.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const n = nearestNode(mx, my);
+  if (n){ select({focus: n}); return; }
+  const a = nearestArc(mx, my);
+  if (a){ select({corridor: a.f.key}); return; }
+  const iso = e.target.getAttribute && e.target.getAttribute('data-iso');
+  if (iso && C[iso]){ select({focus: iso}); return; }
+  select({});
+});
+
+/* ---------------- selection / update ---------------- */
+function select(o){
+  state.focus = o.focus || null; state.corridor = o.corridor || null; state.event = o.event || null;
+  state.highlight = new Set(o.highlight || []);
+  if (state.event && !o.highlight){ state.highlight = new Set(EV[state.event].corridors); }
+  $('#economy').value = state.focus || '';
+  update(true);
+}
+function setYear(y, animate=true){
+  y = Math.max(Y0, Math.min(Y1, Math.round(y)));
+  if (y === state.year && !animate) return;
+  const from = state.yf; state.year = y;
+  if (!animate || reduceMotion || Math.abs(from - y) < 0.01){ state.yf = y; update(false); return; }
+  const t0 = performance.now(), dur = Math.min(900, 260 + 160*Math.abs(y - from));
+  state.yf = from;
+  updateStatic();
+  const step = now => {
+    const u = Math.min(1, (now - t0)/dur), e = u < .5 ? 2*u*u : 1 - Math.pow(-2*u+2, 2)/2;
+    state.yf = from + (y - from) * e;
+    redrawArcs();
+    if (u < 1) requestAnimationFrame(step); else { state.yf = y; update(false); }
+  };
+  requestAnimationFrame(step);
+}
+function updateStatic(){
+  $('#yr').textContent = state.year;
+  const wx = worldVal('x', state.year), wm = worldVal('mx', state.year);
+  $('#yrsub').innerHTML = `World exports<b>${fmt$(wx)}</b>${state.year === PRE ? 'preliminary' : 'goods ' + fmt$(wm)}`;
+  $('#tl').setAttribute('aria-valuenow', state.year);
+  $('#tl').setAttribute('aria-valuetext', state.year + (state.year === PRE ? ' (preliminary)' : ''));
+  paintCountries(); updateNodes(); moveTimelineCursor(); renderPanel(); renderLedger();
+  const bn = $('#banner');
+  if (state.product === 'services'){ bn.hidden = false; bn.textContent = 'Services have no partner breakdown here. Circles show each economy’s services exports.'; }
+  else if (state.year === PRE){ bn.hidden = false; bn.textContent = '2025 is preliminary: first-release totals, most corridor shares carried over from 2024'; }
+  else bn.hidden = true;
+}
+function update(reparticle){
+  updateStatic();
+  redrawArcs(); resetParticles(); updateNodes();
+  renderTour();
+}
+
+/* ---------------- controls ---------------- */
+function renderChips(){
+  const el = $('#chips');
+  el.innerHTML = Object.entries(PROD).map(([k, p]) => `<button type="button" class="chip" ${k !== 'all' ? `data-p="${k}" style="--pc:var(${pcolorVar(k)})"` : ''} data-k="${k}" aria-pressed="${state.product === k}"><span class="dot">${svgIcon(p.icon)}</span>${p.label}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { state.product = b.dataset.k; renderChips(); update(true); });
+}
+$('#metric').onchange = e => { state.metric = e.target.value; update(false); };
+const ecoSel = $('#economy');
+DATA.countries.slice().sort((a,b) => a.name.localeCompare(b.name)).forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; ecoSel.appendChild(o); });
+ecoSel.onchange = e => select({focus: e.target.value || null});
+$('#tourBtn').innerHTML = svgIcon('compass') + 'Take the tour';
+$('#aboutBtn').innerHTML = svgIcon('info') + 'About the data';
+$('#aboutBtn').onclick = () => $('#about').scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth'});
+$('#tourBtn').onclick = () => startTour(0);
+$('#warnIcon').innerHTML = svgIcon('triangle-alert');
+
+/* play */
+const playBtn = $('#play');
+function setPlayIcon(){ playBtn.innerHTML = svgIcon(state.playing ? 'pause' : 'play'); playBtn.setAttribute('aria-label', state.playing ? 'Pause timeline' : 'Play timeline'); }
+let playTimer = null;
+playBtn.onclick = () => {
+  if (state.playing){ stopPlay(); return; }
+  state.playing = true; setPlayIcon();
+  if (state.year >= Y1) setYear(Y0, false);
+  const tick = () => { if (!state.playing) return; if (state.year >= Y1){ stopPlay(); return; } setYear(state.year + 1); playTimer = setTimeout(tick, 1150); };
+  playTimer = setTimeout(tick, 400);
+};
+function stopPlay(){ state.playing = false; clearTimeout(playTimer); setPlayIcon(); }
+setPlayIcon();
+
+/* ---------------- timeline ---------------- */
+const tl = d3.select('#tl');
+let tlX = null, tlH = 96;
+function drawTimeline(){
+  const w = Math.max(260, $('#tl').parentNode.clientWidth - ( $('.yearbox').getBoundingClientRect().width + 40 ));
+  const narrow = window.innerWidth <= 620;
+  const tw = narrow ? $('.timeline').clientWidth - 26 : w;
+  tl.attr('width', tw).attr('height', tlH).attr('viewBox', `0 0 ${tw} ${tlH}`);
+  tl.selectAll('*').remove();
+  const m = {l: 8, r: 12};
+  tlX = d3.scaleLinear().domain([Y0, Y1]).range([m.l, tw - m.r]);
+  const spacing0 = tlX(Y0 + 1) - tlX(Y0), er0 = Math.max(4.5, Math.min(8, spacing0 * 0.46));
+  let rowsN = 1; { const re = []; EVENTS.slice().sort((a,b) => a.year - b.year).forEach(e => { const x = tlX(e.year); let r = 0; while (re[r] != null && re[r] > x - 2*er0 - 1.5) r++; re[r] = x; rowsN = Math.max(rowsN, r + 1); }); }
+  const yTop = rowsN * (2*er0 + 3) + 18, yBot = yTop + 34;
+  tlH = yBot + 18; tl.attr('height', tlH).attr('viewBox', `0 0 ${tw} ${tlH}`);
+  const ws = YEARS.map(y => [y, worldVal('x', y)]).filter(d => d[1]);
+  const ys = d3.scaleLinear().domain([0, d3.max(ws, d => d[1])]).range([yBot, yTop]);
+  // prelim zone
+  tl.append('rect').attr('x', tlX(PRE - 0.5)).attr('y', yTop - 4).attr('width', tlX(Y1) - tlX(PRE - 0.5) + 6).attr('height', yBot - yTop + 4).attr('fill', 'var(--chip)');
+  tl.append('path').attr('d', d3.area().x(d => tlX(d[0])).y0(yBot).y1(d => ys(d[1])).curve(d3.curveMonotoneX)(ws)).attr('fill', 'rgb(' + css('--arc-rgb') + ')').attr('fill-opacity', 0.09);
+  tl.append('path').attr('d', d3.line().x(d => tlX(d[0])).y(d => ys(d[1])).curve(d3.curveMonotoneX)(ws)).attr('fill', 'none').attr('stroke', 'var(--ink-2)').attr('stroke-width', 1.5);
+  tl.append('line').attr('x1', tlX(Y0)).attr('x2', tlX(Y1)).attr('y1', yBot).attr('y2', yBot).attr('stroke', 'var(--land-edge)');
+  const ticks = narrow ? [1990, 2000, 2010, 2020, 2025] : [1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025];
+  tl.append('g').selectAll('text').data(ticks).join('text').attr('x', d => tlX(d)).attr('y', yBot + 13).attr('text-anchor', 'middle').attr('font-family', css('--f-mono')).attr('font-size', 10).style('fill', 'var(--muted)').text(d => d === PRE ? '2025*' : d);
+  tl.append('g').selectAll('line').data(YEARS).join('line').attr('x1', d => tlX(d)).attr('x2', d => tlX(d)).attr('y1', yBot).attr('y2', d => yBot + (d % 5 ? 2 : 4)).attr('stroke', 'var(--land-edge)');
+  tl.append('text').attr('x', tlX(Y0) + 2).attr('y', yTop - 8).attr('font-size', 10).attr('font-family', css('--f-mono')).style('fill', 'var(--muted)').text('world exports, goods & services');
+  // events: greedy rows so markers never overlap
+  const spacing = tlX(Y0 + 1) - tlX(Y0);
+  const er = Math.max(4.5, Math.min(8, spacing * 0.46));
+  const rowEnd = [];
+  const evs = EVENTS.slice().sort((a,b) => a.year - b.year).map(e => { const x = tlX(e.year); let r = 0; while (rowEnd[r] != null && rowEnd[r] > x - 2*er - 1.5) r++; rowEnd[r] = x; return {e, row: r, x}; });
+  const eg = tl.append('g').selectAll('g').data(evs).join('g').attr('class', 'ev').attr('data-id', d => d.e.id)
+    .attr('transform', d => `translate(${d.x},${er + 2 + d.row * (2*er + 3)})`);
+  eg.append('line').attr('y1', er).attr('y2', d => yTop - (er + 2 + d.row * (2*er + 3))).attr('stroke', 'var(--land-edge)');
+  eg.append('circle').attr('r', er).attr('fill', 'var(--ink)');
+  if (er >= 6) eg.each(function(d){ const sc = (er*1.25)/24; d3.select(this).append('g').attr('transform', `translate(${-12*sc},${-12*sc}) scale(${sc})`).html(`<g fill="none" stroke="${css('--bg')}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[EVTYPE[d.e.type].icon]}</g>`); });
+  eg.append('title').text(d => `${d.e.year} · ${d.e.title}`);
+  eg.on('click', (ev, d) => { ev.stopPropagation(); stopPlay(); openEvent(d.e.id); })
+    .on('pointermove', (ev, d) => { ev.stopPropagation(); showTip(`<div class="t">${d.e.title}</div><div class="m">${d.e.date} · ${EVTYPE[d.e.type].label}</div>`, ev); })
+    .on('pointerleave', hideTip);
+  tl.append('line').attr('class', 'cursor').attr('y1', 4).attr('y2', yBot + 4).attr('stroke', 'var(--ink)').attr('stroke-width', 2);
+  tl.append('circle').attr('class', 'knob').attr('cy', yBot).attr('r', 6).attr('fill', 'var(--ink)').attr('stroke', 'var(--surface)').attr('stroke-width', 2);
+  moveTimelineCursor();
+}
+function moveTimelineCursor(){
+  if (!tlX) return;
+  const x = tlX(state.year);
+  tl.select('.cursor').attr('x1', x).attr('x2', x);
+  tl.select('.knob').attr('cx', x);
+  tl.selectAll('.ev').classed('on', d => d.e.id === state.event);
+}
+function tlYear(ev){ const r = $('#tl').getBoundingClientRect(); return tlX.invert(ev.clientX - r.left); }
+let tlDrag = false;
+$('#tl').addEventListener('pointerdown', e => { if (e.target.closest('.ev')) return; tlDrag = true; $('#tl').setPointerCapture(e.pointerId); stopPlay(); setYear(tlYear(e), false); });
+$('#tl').addEventListener('pointermove', e => { if (tlDrag){ setYear(tlYear(e), false); } });
+$('#tl').addEventListener('pointerup', () => { tlDrag = false; });
+$('#tl').addEventListener('keydown', e => {
+  const k = e.key; let y = state.year;
+  if (k === 'ArrowRight' || k === 'ArrowUp') y++; else if (k === 'ArrowLeft' || k === 'ArrowDown') y--; else if (k === 'Home') y = Y0; else if (k === 'End') y = Y1; else return;
+  e.preventDefault(); stopPlay(); setYear(y);
+});
+
+/* ---------------- panel ---------------- */
+const panel = $('#panel');
+function renderPanel(){
+  if (state.event) return renderEventPanel(EV[state.event]);
+  if (state.corridor) return renderCorridorPanel(state.corridor);
+  if (state.focus) return renderCountryPanel(state.focus);
+  return renderWorldPanel();
+}
+function renderWorldPanel(){
+  const y = state.year;
+  const wx = worldVal('x', y), wg = worldVal('gdp', y), wm = worldVal('mx', y), ws = worldVal('xs', y);
+  const tops = DATA.countries.map(c => ({iso:c.id, v: val(c.id,'x',y)})).filter(d => d.v).sort((a,b) => b.v - a.v).slice(0, 8);
+  const corr = FLOWS.map(f => ({f, v: flowVal(f, y, state.product === 'services' ? 'all' : state.product)})).filter(d => d.v > 0).sort((a,b) => b.v - a.v).slice(0, 6);
+  const prev = worldVal('x', y - 1);
+  panel.innerHTML = `
+    <div class="eyebrow"><span>WORLD · ${y}</span>${y === PRE ? '<span class="tag">preliminary</span>' : ''}</div>
+    <h2>The world in ${y}</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="l">World exports</div><div class="v">${fmt$(wx)}</div><div class="s">${prev ? fmtPct(100*(wx/prev-1),1,true) + ' vs ' + (y-1) : ''}</div></div>
+      <div class="kpi"><div class="l">Share of world GDP</div><div class="v">${wg ? fmtPct(100*wx/wg, 0) : '—'}</div><div class="s">exports ÷ GDP</div></div>
+      <div class="kpi"><div class="l">Goods</div><div class="v">${fmt$(wm)}</div><div class="s">merchandise</div></div>
+      <div class="kpi"><div class="l">Services</div><div class="v">${fmt$(ws)}</div><div class="s">${ws && wx ? fmtPct(100*ws/wx,0) + ' of exports' : ''}</div></div>
+    </div>
+    <div class="sec"><h4>Largest exporters <em>goods & services</em></h4><div id="pTop"></div></div>
+    <div class="sec"><h4>Busiest corridors <em>${state.product === 'all' || state.product === 'services' ? 'all goods' : PROD[state.product].label.toLowerCase()}</em></h4>
+      <table class="what"><tbody>${corr.map(d => `<tr data-k="${d.f.key}"><td>${C[d.f.e].name} → ${C[d.f.i].name}</td><td>${fmt$(d.v)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="lead">Click a country, an arc or an event marker on the timeline to see who depends on whom.</p>`;
+  hbar($('#pTop'), tops.map(d => ({label: C[d.iso].name, v: d.v, iso: d.iso})));
+  panel.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => select({corridor: tr.dataset.k}));
+}
+function hbar(el, rows){
+  const w = el.clientWidth || 330, rh = 18, h = rows.length * rh;
+  const m = d3.max(rows, d => d.v) || 1;
+  const x = d3.scaleLinear().domain([0, m]).range([0, w - 150]);
+  const s = d3.select(el).append('svg').attr('class', 'chart').attr('width', w).attr('height', h).attr('viewBox', `0 0 ${w} ${h}`);
+  const g = s.selectAll('g').data(rows).join('g').attr('transform', (d,i) => `translate(0,${i*rh})`).style('cursor', 'pointer').on('click', (e,d) => select({focus: d.iso}));
+  g.append('text').attr('class', 'lbl').attr('x', 0).attr('y', 12).text(d => d.label).style('font-weight', 500);
+  g.append('rect').attr('x', 96).attr('y', 4).attr('height', 10).attr('rx', 2).attr('width', d => Math.max(1, x(d.v))).attr('fill', 'var(--ink-2)');
+  g.append('text').attr('x', d => 96 + x(d.v) + 5).attr('y', 12.5).text(d => fmt$(d.v));
+}
+
+function flagsFor(iso, y){
+  const out = [];
+  const px = partners(iso, y, 'x'), pm = partners(iso, y, 'm');
+  const cx = IND[iso].cx, cm = IND[iso].cm;
+  const g = k => (cx[k] && cx[k][yi(y)]) || 0, gm = k => (cm[k] && cm[k][yi(y)]) || 0;
+  const b = balancePct(iso, y);
+  if (px.list[0] && px.list[0].share >= 25) out.push(['risk', `Customer concentration: <b>${fmtPct(px.list[0].share,0)}</b> of goods exports go to ${C[px.list[0].iso].name}.`]);
+  else if (px.list[0] && px.list[0].share >= 15) out.push(['watch', `${C[px.list[0].iso].name} buys <b>${fmtPct(px.list[0].share,0)}</b> of goods exports.`]);
+  if (pm.list[0] && pm.list[0].share >= 20) out.push(['watch', `Supplier concentration: <b>${fmtPct(pm.list[0].share,0)}</b> of goods imports come from ${C[pm.list[0].iso].name}.`]);
+  const commod = g('fuel') + g('ores');
+  if (commod >= 50) out.push(['risk', `Commodity dependence: fuels, ores and metals are <b>${fmtPct(commod,0)}</b> of goods exports, so earnings swing with world prices.`]);
+  if (gm('fuel') >= 15) out.push(['watch', `Energy import exposure: fuels are <b>${fmtPct(gm('fuel'),0)}</b> of goods imports.`]);
+  if (gm('food') >= 12) out.push(['watch', `Food import exposure: food and farm goods are <b>${fmtPct(gm('food'),0)}</b> of goods imports.`]);
+  if (b != null && b <= -3) out.push(['risk', `Trade deficit of <b>${fmtPct(-b,1)}</b> of GDP, financed by borrowing or investment from abroad.`]);
+  if (b != null && b >= 3) out.push(['strength', `Trade surplus of <b>${fmtPct(b,1)}</b> of GDP.`]);
+  const sx = IND[iso].sx;
+  if (sx && sx.trvl && sx.trvl[yi(y)] >= 40) out.push(['watch', `Tourism exposure: travel is <b>${fmtPct(sx.trvl[yi(y)],0)}</b> of services exports.`]);
+  const svb = val(iso,'xs',y) - val(iso,'ms',y);
+  if (svb > 0 && val(iso,'gdp',y) && 100*svb/val(iso,'gdp',y) >= 1.5) out.push(['strength', `Services surplus of <b>${fmt$(svb)}</b>.`]);
+  const t = IND[iso].tech ? IND[iso].tech[yi(y)] : null;
+  if (t != null && t >= 25) out.push(['strength', `High-tech exporter: <b>${fmtPct(t,0)}</b> of manufactured exports are high-tech.`]);
+  const op = openness(iso, y);
+  if (op != null && op >= 100) out.push(['watch', `Highly trade-exposed: exports plus imports equal <b>${fmtPct(op,0)}</b> of GDP.`]);
+  return out;
+}
+function renderCountryPanel(iso){
+  const y = state.year, c = C[iso];
+  const x = val(iso,'x',y), m = val(iso,'m',y), gdp = val(iso,'gdp',y);
+  if (x == null || gdp == null){
+    panel.innerHTML = `<button class="backlink" type="button" id="back">← World view</button><div class="eyebrow"><span>${c.region.toUpperCase()} · ${y}</span></div><h2>${c.name}</h2><p class="lead">No data for ${y}. ${iso === 'RUS' || iso === 'UKR' ? 'Russia and Ukraine report from 1992.' : ''}</p>`;
+    $('#back').onclick = () => select({}); return;
+  }
+  const bal = x - m, balP = 100*bal/gdp, nxc = nxContribution(iso, y), op = openness(iso, y);
+  const xg = val(iso,'xg',y), mg = val(iso,'mg',y), xs = val(iso,'xs',y), ms = val(iso,'ms',y);
+  const px = partners(iso, y, 'x'), pm = partners(iso, y, 'm');
+  const flags = flagsFor(iso, y);
+  const pillIcon = {risk:'triangle-alert', watch:'info', strength:'circle-check'};
+  const pillLabel = {risk:'Risk', watch:'Watch', strength:'Strength'};
+  const sx = IND[iso].sx, sm = IND[iso].sm;
+  const tech = IND[iso].tech ? IND[iso].tech[yi(y)] : null;
+  panel.innerHTML = `
+    <button class="backlink" type="button" id="back">← World view</button>
+    <div class="eyebrow"><span>${c.region.toUpperCase()} · ${y}</span>${y === PRE ? '<span class="tag">preliminary</span>' : ''}${c.approx ? '<span class="tag">approximate</span>' : ''}</div>
+    <h2>${c.name}</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Exports</div><div class="v">${fmt$(x)}</div><div class="s">${fmtPct(100*x/gdp,0)} of GDP</div></div>
+      <div class="kpi"><div class="l">Imports</div><div class="v">${fmt$(m)}</div><div class="s">${fmtPct(100*m/gdp,0)} of GDP</div></div>
+      <div class="kpi"><div class="l">Net gain or loss</div><div class="v ${bal >= 0 ? 'pos' : 'neg'}">${fmt$(bal, true)}</div><div class="s">${fmtPct(balP,1,true)} of GDP</div></div>
+      <div class="kpi"><div class="l">GDP</div><div class="v">${fmt$(gdp)}</div><div class="s">${IND[iso].gr && IND[iso].gr[yi(y)] != null ? fmtPct(IND[iso].gr[yi(y)],1,true) + ' real growth' : ''}</div></div>
+    </div>
+    <p class="lead">Net exports ${bal >= 0 ? 'add' : 'subtract'} <b>${fmtPct(Math.abs(balP),1)}</b> ${bal >= 0 ? 'to' : 'from'} GDP (GDP = C + I + G + X − M). ${nxc != null ? `The change in the trade balance since ${y-1} ${nxc >= 0 ? 'added' : 'took'} <b>${fmtPP(nxc).replace('+','').replace('−','')}</b> ${nxc >= 0 ? 'to' : 'off'} nominal GDP growth.` : ''} Goods ${fmt$(xg-mg, true)}, services ${fmt$(xs-ms, true)}.</p>
+    <div class="sec"><h4>Strengths and weak points</h4>
+      <ul class="flags">${flags.length ? flags.map(f => `<li><span class="pill ${f[0]}">${svgIcon(pillIcon[f[0]])}${pillLabel[f[0]]}</span><span>${f[1]}</span></li>`).join('') : '<li><span class="pill watch">' + svgIcon('info') + 'Note</span><span>No concentration or balance flags this year.</span></li>'}</ul></div>
+    <div class="sec"><h4>Exports and imports <em>goods & services, 1990–2025</em></h4><div id="cLine"></div></div>
+    <div class="sec"><h4>Net exports <em>% of GDP</em></h4><div id="cBal"></div></div>
+    <div class="sec"><h4>What it sells and buys <em>${y}</em></h4><div id="cComp"></div>
+      <div class="legend-i">${['food','fuel','ores','manuf','services'].map(k => `<span><i style="background:var(${pcolorVar(k)})">${svgIcon(PROD[k].icon)}</i>${PROD[k].label}</span>`).join('')}</div>
+      ${tech != null ? `<p class="lead" style="font-size:12px">High-tech goods are <b>${fmtPct(tech,0)}</b> of manufactured exports (electronics, pharma, aerospace, instruments).</p>` : ''}</div>
+    ${sx ? `<div class="sec"><h4>Services by type <em>${y}</em></h4><table class="svc-t"><thead><tr><th>Type</th><th>Exports</th><th>Imports</th><th>Net</th></tr></thead><tbody>
+      ${Object.entries(SVC).map(([k, s]) => { const ex = xs * (sx[k][yi(y)] || 0)/100, im = ms * ((sm && sm[k][yi(y)]) || 0)/100; return `<tr><td>${svgIcon(s.icon)}${s.label}</td><td>${fmt$(ex)}</td><td>${fmt$(im)}</td><td class="${ex-im >= 0 ? 'pos' : 'neg'}">${fmt$(ex-im, true)}</td></tr>`; }).join('')}
+      </tbody></table></div>` : ''}
+    <div class="sec"><h4>Main partners <em>goods, ${y}</em></h4>
+      <div class="plist"><div><div class="eyebrow" style="margin-bottom:4px">SELLS TO</div><ol>${plist(px)}</ol></div><div><div class="eyebrow" style="margin-bottom:4px">BUYS FROM</div><ol>${plist(pm, true)}</ol></div></div></div>`;
+  $('#back').onclick = () => select({});
+  panel.querySelectorAll('.plist li').forEach(li => li.onclick = () => select({corridor: li.dataset.k}));
+  lineChart($('#cLine'), [
+    {name: 'Exports', values: YEARS.map(yy => val(iso,'x',yy)), color: 'var(--ink)'},
+    {name: 'Imports', values: YEARS.map(yy => val(iso,'m',yy)), color: 'var(--muted)', dash: false},
+  ], {fmt: fmt$});
+  balBars($('#cBal'), YEARS.map(yy => balancePct(iso, yy)));
+  compBars($('#cComp'), iso, y);
+}
+function plist(p, imp){
+  const rows = p.list.slice(0, 5); const m = rows[0] ? rows[0].share : 1;
+  const oth = p.tot ? 100 - p.list.reduce((s, d) => s + (d.share || 0), 0) : null;
+  return rows.map(d => `<li data-k="${d.key}"><span class="nm">${C[d.iso].name}</span><span class="vv">${fmtPct(d.share,0)}</span><span class="bar"><i style="width:${Math.min(100, 100*d.share/m)}%"></i></span></li>`).join('') + (oth != null ? `<li style="cursor:default"><span class="nm" style="color:var(--muted)">Other partners</span><span class="vv">${fmtPct(Math.max(0,oth),0)}</span></li>` : '');
+}
+
+/* charts */
+function lineChart(el, series, o){
+  const w = el.clientWidth || 330, h = 150, m = {l: 40, r: 58, t: 8, b: 18};
+  const all = series.flatMap(s => s.values).filter(v => v != null);
+  const x = d3.scaleLinear().domain([Y0, Y1]).range([m.l, w - m.r]);
+  const y = d3.scaleLinear().domain([0, d3.max(all) * 1.05 || 1]).nice(3).range([h - m.b, m.t]);
+  const s = d3.select(el).append('svg').attr('class', 'chart').attr('width', w).attr('height', h).attr('viewBox', `0 0 ${w} ${h}`);
+  s.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(3)).join('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', d => y(d)).attr('y2', d => y(d));
+  s.append('g').selectAll('text').data(y.ticks(3)).join('text').attr('x', m.l - 5).attr('y', d => y(d) + 3).attr('text-anchor', 'end').text(d => o.fmt(d));
+  s.append('g').selectAll('text').data([1990, 2000, 2010, 2020]).join('text').attr('x', d => x(d)).attr('y', h - 4).attr('text-anchor', 'middle').text(d => d);
+  s.append('rect').attr('x', x(PRE - .5)).attr('y', m.t).attr('width', x(Y1) - x(PRE - .5)).attr('height', h - m.b - m.t).attr('fill', 'var(--chip)').attr('opacity', .7);
+  s.append('line').attr('class', 'cur').attr('x1', x(state.year)).attr('x2', x(state.year)).attr('y1', m.t).attr('y2', h - m.b);
+  const ln = d3.line().defined(d => d[1] != null).x(d => x(d[0])).y(d => y(d[1]));
+  const ends = [];
+  series.forEach(se => {
+    const pts = YEARS.map((yy, i) => [yy, se.values[i]]);
+    s.append('path').attr('d', ln(pts)).attr('fill', 'none').attr('stroke', se.color).attr('stroke-width', 2).attr('stroke-linejoin', 'round');
+    const last = pts.filter(d => d[1] != null).pop();
+    if (last) ends.push({se, y: y(last[1]), x: x(last[0])});
+    const cur = se.values[yi(state.year)];
+    if (cur != null) s.append('circle').attr('cx', x(state.year)).attr('cy', y(cur)).attr('r', 3.5).attr('fill', se.color).attr('stroke', 'var(--surface)').attr('stroke-width', 2);
+  });
+  ends.sort((a,b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i-1].y < 12) ends[i].y = ends[i-1].y + 12;
+  ends.forEach(e => s.append('text').attr('class', 'lbl').attr('x', e.x + 6).attr('y', e.y + 4).text(e.se.name));
+  // hover
+  const hl = s.append('line').attr('stroke', 'var(--muted)').attr('y1', m.t).attr('y2', h - m.b).attr('opacity', 0);
+  s.append('rect').attr('x', m.l).attr('y', 0).attr('width', w - m.l - m.r).attr('height', h).attr('fill', 'transparent')
+    .on('pointermove', ev => {
+      const yy = Math.round(x.invert(d3.pointer(ev)[0])); if (yy < Y0 || yy > Y1) return;
+      hl.attr('x1', x(yy)).attr('x2', x(yy)).attr('opacity', 1);
+      showTip(`<div class="t">${yy}${yy === PRE ? ' · preliminary' : ''}</div>` + series.map(se => `<div class="r"><span>${se.name}</span><span>${o.fmt(se.values[yi(yy)])}</span></div>`).join(''), ev);
+    }).on('pointerleave', () => { hl.attr('opacity', 0); hideTip(); })
+    .on('click', ev => { const yy = Math.round(x.invert(d3.pointer(ev)[0])); stopPlay(); setYear(yy); });
+}
+function balBars(el, vals){
+  const w = el.clientWidth || 330, h = 92, m = {l: 40, r: 58, t: 6, b: 16};
+  const ext = Math.max(2, d3.max(vals, v => v == null ? 0 : Math.abs(v)));
+  const x = d3.scaleBand().domain(YEARS).range([m.l, w - m.r]).padding(0.18);
+  const y = d3.scaleLinear().domain([-ext, ext]).nice(2).range([h - m.b, m.t]);
+  const s = d3.select(el).append('svg').attr('class', 'chart').attr('width', w).attr('height', h).attr('viewBox', `0 0 ${w} ${h}`);
+  s.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(2)).join('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', d => y(d)).attr('y2', d => y(d));
+  s.append('g').selectAll('text').data(y.ticks(2)).join('text').attr('x', m.l - 5).attr('y', d => y(d) + 3).attr('text-anchor', 'end').text(d => (d > 0 ? '+' : '') + d + '%');
+  s.selectAll('rect.b').data(YEARS).join('rect').attr('class', 'b')
+    .attr('x', d => x(d)).attr('width', x.bandwidth())
+    .attr('y', (d,i) => vals[i] == null ? y(0) : y(Math.max(0, vals[i]))).attr('height', (d,i) => vals[i] == null ? 0 : Math.max(1, Math.abs(y(vals[i]) - y(0))))
+    .attr('rx', 1).attr('fill', (d,i) => vals[i] >= 0 ? 'var(--d-p3)' : 'var(--d-n3)').attr('opacity', d => d === state.year ? 1 : .55);
+  s.append('line').attr('class', 'base').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(0)).attr('y2', y(0));
+  s.append('g').selectAll('text').data([1990, 2000, 2010, 2020]).join('text').attr('x', d => x(d) + x.bandwidth()/2).attr('y', h - 3).attr('text-anchor', 'middle').text(d => d);
+  const cv = vals[yi(state.year)];
+  if (cv != null) s.append('text').attr('class', 'lbl').attr('x', w - m.r + 6).attr('y', y(cv) + 4).text(fmtPct(cv, 1, true));
+  s.append('rect').attr('x', m.l).attr('y', 0).attr('width', w - m.l - m.r).attr('height', h).attr('fill', 'transparent')
+    .on('pointermove', ev => { const px = d3.pointer(ev)[0]; const yy = YEARS.find(d => px >= x(d) - 1 && px <= x(d) + x.step()); if (!yy) return; showTip(`<div class="t">${yy}</div><div class="r"><span>Net exports</span><span>${fmtPct(vals[yi(yy)],1,true)} of GDP</span></div>`, ev); })
+    .on('pointerleave', hideTip)
+    .on('click', ev => { const px = d3.pointer(ev)[0]; const yy = YEARS.find(d => px >= x(d) - 1 && px <= x(d) + x.step()); if (yy){ stopPlay(); setYear(yy); } });
+}
+function compBars(el, iso, y){
+  const xg = val(iso,'xg',y) || 0, mg = val(iso,'mg',y) || 0, xs = val(iso,'xs',y) || 0, ms = val(iso,'ms',y) || 0;
+  const cx = comp(iso, y, 'cx'), cm = comp(iso, y, 'cm');
+  const rows = [
+    {label: 'Exports', parts: [...GOODS.map(k => ({k, v: xg*cx[k]})), {k: 'services', v: xs}]},
+    {label: 'Imports', parts: [...GOODS.map(k => ({k, v: mg*cm[k]})), {k: 'services', v: ms}]},
+  ];
+  const w = el.clientWidth || 330, rh = 34, h = rows.length * rh, lw = 56;
+  const tot = d3.max(rows, r => d3.sum(r.parts, p => p.v)) || 1;
+  const x = d3.scaleLinear().domain([0, tot]).range([0, w - lw - 4]);
+  const s = d3.select(el).append('svg').attr('class', 'chart').attr('width', w).attr('height', h).attr('viewBox', `0 0 ${w} ${h}`);
+  rows.forEach((r, i) => {
+    const g = s.append('g').attr('transform', `translate(0,${i*rh})`);
+    g.append('text').attr('class', 'lbl').attr('x', 0).attr('y', 15).text(r.label);
+    g.append('text').attr('x', 0).attr('y', 28).text(fmt$(d3.sum(r.parts, p => p.v)));
+    let acc = 0;
+    r.parts.forEach(p => {
+      const wd = x(p.v); if (wd < 0.5) { return; }
+      g.append('rect').attr('x', lw + x(acc)).attr('y', 6).attr('height', 18).attr('width', Math.max(0.5, wd - 2)).attr('rx', 2).attr('fill', `var(${pcolorVar(p.k)})`)
+        .on('pointermove', ev => showTip(`<div class="t">${r.label}: ${PROD[p.k].label}</div><div class="r"><span>Value</span><span>${fmt$(p.v)}</span></div><div class="r"><span>Share</span><span>${fmtPct(100*p.v/d3.sum(r.parts, q => q.v),0)}</span></div>`, ev))
+        .on('pointerleave', hideTip);
+      if (wd > 34) g.append('text').attr('x', lw + x(acc) + wd/2 - 1).attr('y', 19).attr('text-anchor', 'middle').style('fill', p.k === 'fuel' ? '#0b0b0b' : '#fff').style('pointer-events', 'none').text(fmtPct(100*p.v/d3.sum(r.parts, q => q.v),0));
+      acc += p.v;
+    });
+  });
+}
+
+function renderCorridorPanel(key){
+  const f = FMAP.get(key); if (!f){ renderWorldPanel(); return; }
+  const rev = FMAP.get(revKey(key));
+  const y = state.year, v = f.v[yi(y)] || 0, rv = rev ? (rev.v[yi(y)] || 0) : null;
+  const sh = 100*v/(val(f.e,'mx',y) || val(f.e,'xg',y));
+  const shI = 100*v/(val(f.i,'mm',y) || val(f.i,'mg',y));
+  const evs = EVENTS.filter(e => e.corridors.includes(key) || e.corridors.includes(revKey(key)));
+  panel.innerHTML = `
+    <button class="backlink" type="button" id="back">← World view</button>
+    <div class="eyebrow"><span>CORRIDOR · ${y}</span><span class="tag">${f.s === 'baci' ? 'CEPII BACI' : 'approximate'}</span>${y === PRE ? '<span class="tag">preliminary</span>' : ''}</div>
+    <h2>${C[f.e].name} → ${C[f.i].name}</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Goods shipped</div><div class="v">${fmt$(v)}</div><div class="s">${fmtPct(sh,1)} of ${C[f.e].name}'s goods exports</div></div>
+      <div class="kpi"><div class="l">Reverse flow</div><div class="v">${rv != null ? fmt$(rv) : '—'}</div><div class="s">${rv != null ? 'pair balance ' + fmt$(v - rv, true) + ' for ' + C[f.e].id : 'not tracked'}</div></div>
+    </div>
+    <p class="lead">This route supplies about <b>${fmtPct(shI,0)}</b> of ${C[f.i].name}'s goods imports.</p>
+    <div class="sec"><h4>Both directions <em>US$, 1990–2025</em></h4><div id="kLine"></div></div>
+    <div class="sec"><h4>What is likely on board <em>${y}, exporter's mix</em></h4><div id="kMix"></div>
+      <div class="legend-i">${GOODS.map(k => `<span><i style="background:var(${pcolorVar(k)})">${svgIcon(PROD[k].icon)}</i>${PROD[k].label}</span>`).join('')}</div></div>
+    ${evs.length ? `<div class="sec"><h4>Events that moved this route</h4><table class="what"><tbody>${evs.map(e => `<tr data-ev="${e.id}"><td>${e.title}</td><td>${e.year}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <button class="btn ghost" type="button" id="toE">${svgIcon('arrow-right')}Open ${C[f.e].name}</button>`;
+  $('#back').onclick = () => select({});
+  $('#toE').onclick = () => select({focus: f.e});
+  panel.querySelectorAll('tr[data-ev]').forEach(tr => tr.onclick = () => openEvent(tr.dataset.ev));
+  const ser = [{name: `${f.e}→${f.i}`, values: f.v, color: 'var(--ink)'}];
+  if (rev) ser.push({name: `${f.i}→${f.e}`, values: rev.v, color: 'var(--muted)'});
+  lineChart($('#kLine'), ser, {fmt: fmt$});
+  const mix = comp(f.e, y);
+  const el = $('#kMix'), w = el.clientWidth || 330;
+  const s = d3.select(el).append('svg').attr('class', 'chart').attr('width', w).attr('height', 26).attr('viewBox', `0 0 ${w} 26`);
+  let acc = 0;
+  GOODS.forEach(k => { const wd = mix[k] * w; if (wd < .5) return; s.append('rect').attr('x', acc).attr('y', 2).attr('width', Math.max(.5, wd - 2)).attr('height', 20).attr('rx', 2).attr('fill', `var(${pcolorVar(k)})`).on('pointermove', ev => showTip(`<div class="t">${PROD[k].label}</div><div class="r"><span>Est. value</span><span>${fmt$(v*mix[k])}</span></div>`, ev)).on('pointerleave', hideTip); if (wd > 34) s.append('text').attr('x', acc + wd/2 - 1).attr('y', 16).attr('text-anchor', 'middle').style('fill', k === 'fuel' ? '#0b0b0b' : '#fff').style('pointer-events','none').text(fmtPct(100*mix[k],0)); acc += wd; });
+}
+
+function openEvent(id){
+  const e = EV[id];
+  state.event = id; state.focus = null; state.corridor = null;
+  state.highlight = new Set(e.corridors);
+  if (e.product && e.product !== state.product){ state.product = e.product; renderChips(); }
+  $('#economy').value = '';
+  if (state.year !== e.after) setYear(e.after); else update(true);
+  update(true);
+}
+function renderEventPanel(e){
+  const t = EVTYPE[e.type];
+  const rows = e.corridors.map(k => FMAP.get(k)).filter(Boolean).map(f => ({f, a: f.v[yi(e.before)], b: f.v[yi(e.after)]}));
+  panel.innerHTML = `
+    <button class="backlink" type="button" id="back">← World view</button>
+    <div class="eyebrow"><span class="tag">${svgIcon(t.icon)}${t.label}</span><span>${e.date.toUpperCase()}</span></div>
+    <h2>${e.title}</h2>
+    <p class="lead">${e.text}</p>
+    ${rows.length ? `<div class="sec"><h4>What moved <em>all goods, ${e.before} → ${e.after}</em></h4>
+    <table class="what"><thead><tr><th>Corridor</th><th>${e.before}</th><th>${e.after}</th><th>Change</th></tr></thead><tbody>
+    ${rows.map(r => { const ch = r.a ? 100*(r.b/r.a - 1) : null; return `<tr data-k="${r.f.key}"><td>${C[r.f.e].name} → ${C[r.f.i].name}</td><td>${fmt$(r.a)}</td><td>${fmt$(r.b)}</td><td class="${ch >= 0 ? 'pos' : 'neg'}">${ch == null ? 'new' : fmtPct(ch,0,true)}</td></tr>`; }).join('')}
+    </tbody></table><p class="lead" style="font-size:12px">Values are current US$, so part of any change reflects prices and exchange rates.</p></div>` : ''}
+    ${e.focus ? `<div class="sec"><h4>${C[e.focus].name} <em>net exports, % of GDP</em></h4><div id="eBal"></div></div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" type="button" id="replay">${svgIcon('play')}Replay ${e.before}–${e.after}</button>
+      ${e.focus ? `<button class="btn ghost" type="button" id="toF">${svgIcon('arrow-right')}${C[e.focus].name}</button>` : ''}
+    </div>`;
+  $('#back').onclick = () => select({});
+  panel.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => select({corridor: tr.dataset.k}));
+  if (e.focus){ balBars($('#eBal'), YEARS.map(yy => balancePct(e.focus, yy))); $('#toF').onclick = () => select({focus: e.focus}); }
+  $('#replay').onclick = () => { stopPlay(); setYear(e.before, false); let y = e.before; const go = () => { if (y >= e.after) return; y++; setYear(y); setTimeout(go, 1000); }; setTimeout(go, 700); };
+}
+
+/* ---------------- ledger ---------------- */
+function renderLedger(){
+  const y = state.year;
+  $('#ledSub').textContent = state.ledger === 'E'
+    ? `Exports minus imports of goods and services in ${y}${y === PRE ? ' (preliminary)' : ''}, for the 40 tracked economies. Blue is a surplus, red a deficit. Click a column to sort, or a row to open the economy.`
+    : `The largest exporter-to-importer goods routes in ${y}${state.product !== 'all' && state.product !== 'services' ? ', ' + PROD[state.product].label.toLowerCase() + ' only' : ''}. Values are approximate except routes marked BACI.`;
+  $('#tabE').setAttribute('aria-selected', state.ledger === 'E'); $('#tabC').setAttribute('aria-selected', state.ledger === 'C');
+  const el = $('#ledger');
+  if (state.ledger === 'C'){
+    const p = state.product === 'services' ? 'all' : state.product;
+    const rows = FLOWS.map(f => ({f, v: flowVal(f, y, p), pv: y > Y0 ? flowVal(f, y - 1, p) : null})).filter(d => d.v > 0).sort((a,b) => b.v - a.v).slice(0, 20);
+    el.innerHTML = `<table class="led"><thead><tr><th>Route</th><th>Value</th><th>vs ${y-1}</th><th>Share of exporter's goods</th><th>Main cargo</th><th>Source</th></tr></thead><tbody>
+      ${rows.map(d => { const mix = comp(d.f.e, y); const top = GOODS.slice().sort((a,b) => mix[b]-mix[a]).slice(0,2); const ch = d.pv ? 100*(d.v/d.pv - 1) : null;
+        return `<tr data-k="${d.f.key}"><td>${C[d.f.e].name} → ${C[d.f.i].name}</td><td>${fmt$(d.v)}</td><td class="${ch >= 0 ? 'pos' : 'neg'}">${fmtPct(ch,0,true)}</td><td>${fmtPct(100*d.f.v[yi(y)]/(val(d.f.e,'mx',y)||1),1)}</td><td><span class="prodcell">${top.map(k => `<i style="background:var(${pcolorVar(k)})" title="${PROD[k].label}">${svgIcon(PROD[k].icon)}</i>${PROD[k].label} ${fmtPct(100*mix[k],0)}`).join(' &nbsp;')}</span></td><td>${d.f.s === 'baci' ? 'BACI' : 'approx.'}</td></tr>`; }).join('')}
+      </tbody></table>`;
+    el.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => { select({corridor: tr.dataset.k}); mapbox.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block: 'center'}); });
+    return;
+  }
+  const rows = DATA.countries.map(c => {
+    const x = val(c.id,'x',y), m = val(c.id,'m',y), g = val(c.id,'gdp',y);
+    const px = partners(c.id, y, 'x').list[0];
+    return {c, x, m, bal: x != null && m != null ? x - m : null, balp: g && x != null ? 100*(x-m)/g : null, open: openness(c.id, y), nxc: nxContribution(c.id, y), top: px};
+  }).filter(r => r.x != null);
+  const k = state.sort.k, dir = state.sort.dir;
+  const sv = (r) => k === 'name' ? r.c.name : k === 'top' ? (r.top ? C[r.top.iso].name : null) : r[k];
+  rows.sort((a,b) => { const va = sv(a), vb = sv(b); if (va == null) return 1; if (vb == null) return -1; return (va > vb ? 1 : va < vb ? -1 : 0) * dir; });
+  const ext = Math.max(10, d3.max(rows, r => Math.abs(r.balp || 0)));
+  const cols = [['name','Economy'],['x','Exports'],['m','Imports'],['bal','Net gain or loss'],['balp','Balance, % of GDP'],['nxc','Effect on GDP growth'],['open','Trade, % of GDP'],['top','Largest market']];
+  el.innerHTML = `<table class="led"><thead><tr>${cols.map(([kk, l]) => `<th data-k="${kk}" aria-sort="${k === kk ? (dir > 0 ? 'ascending' : 'descending') : 'none'}" scope="col">${l}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(r => { const w = Math.min(75, 75*Math.abs(r.balp||0)/ext); const pos = (r.balp||0) >= 0;
+      return `<tr data-iso="${r.c.id}" class="${r.c.id === state.focus ? 'focus' : ''}"><td>${r.c.name}${r.c.approx ? ' <span class="tag">approx.</span>' : ''}</td><td>${fmt$(r.x)}</td><td>${fmt$(r.m)}</td><td class="${pos ? 'pos' : 'neg'}">${fmt$(r.bal, true)}</td>
+      <td><span class="dbar"><span>${fmtPct(r.balp,1,true)}</span><span class="track"><i style="${pos ? `left:50%;width:${w}px` : `right:50%;width:${w}px`};background:var(${pos ? '--d-p3' : '--d-n3'})"></i></span></span></td>
+      <td>${fmtPP(r.nxc)}</td><td>${fmtPct(r.open,0)}</td><td style="font-family:var(--f-body);font-size:12.5px">${r.top ? `${C[r.top.iso].name} <span style="color:var(--muted)">${fmtPct(r.top.share,0)}</span>` : '—'}</td></tr>`; }).join('')}
+    </tbody></table>`;
+  el.querySelectorAll('th').forEach(th => th.onclick = () => { const kk = th.dataset.k; if (state.sort.k === kk) state.sort.dir *= -1; else { state.sort.k = kk; state.sort.dir = kk === 'name' || kk === 'top' ? 1 : -1; } renderLedger(); });
+  el.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { select({focus: tr.dataset.iso}); mapbox.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block: 'center'}); });
+}
+$('#tabE').onclick = () => { state.ledger = 'E'; renderLedger(); };
+$('#tabC').onclick = () => { state.ledger = 'C'; renderLedger(); };
+
+/* ---------------- tour ---------------- */
+const tourEl = $('#tour');
+function renderTour(){
+  if (state.tour < 0){
+    if (!state.tourInvite){ tourEl.hidden = true; return; }
+    tourEl.hidden = false;
+    tourEl.innerHTML = `<div><div class="kicker">GUIDED TOUR · ${TOUR.length} STOPS</div><h3>35 years of trade in three minutes</h3></div>
+      <p>From the end of the Cold War to the 2025 tariff wall: watch shipments reroute after each agreement, sanction and shock. Every moving icon is cargo, and its colour and symbol say what kind.</p>
+      <div class="acts"><button class="btn" type="button" id="tgo">${svgIcon('play')}Start the tour</button><button class="x" type="button" id="tx" aria-label="Dismiss tour invitation">${svgIcon('x')}</button></div>`;
+    $('#tx').onclick = () => { state.tourInvite = false; renderTour(); };
+    $('#tgo').onclick = () => startTour(0);
+    return;
+  }
+  const s = TOUR[state.tour];
+  tourEl.hidden = false;
+  tourEl.innerHTML = `<div><div class="kicker">STOP ${state.tour + 1} OF ${TOUR.length} · ${s.year}</div><h3>${s.title}</h3><div class="pips">${TOUR.map((_, i) => `<i class="${i <= state.tour ? 'on' : ''}"></i>`).join('')}</div></div>
+    <p>${s.text}</p>
+    <div class="acts">${state.tour > 0 ? `<button class="btn ghost" type="button" id="tb">${svgIcon('skip-back')}Back</button>` : ''}
+    <button class="btn" type="button" id="tn">${state.tour < TOUR.length - 1 ? 'Next' + svgIcon('skip-forward') : 'Explore on your own'}</button><button class="x" type="button" id="tx" aria-label="End tour">${svgIcon('x')}</button></div>`;
+  $('#tx').onclick = endTour;
+  if ($('#tb')) $('#tb').onclick = () => startTour(state.tour - 1);
+  $('#tn').onclick = () => state.tour < TOUR.length - 1 ? startTour(state.tour + 1) : endTour();
+}
+function startTour(i){
+  stopPlay();
+  state.tour = i; state.tourInvite = false;
+  const s = TOUR[i];
+  state.product = s.product; renderChips();
+  state.focus = s.focus; state.corridor = null; state.event = null;
+  state.highlight = new Set(s.events.flatMap(id => EV[id].corridors));
+  $('#economy').value = s.focus || '';
+  d3.select(mapbox).transition().duration(reduceMotion ? 0 : 400).call(zoom.transform, d3.zoomIdentity);
+  setYear(s.year);
+  update(true);
+}
+function endTour(){ state.tour = -1; state.tourInvite = false; select({}); }
+
+/* ---------------- theme changes & resize ---------------- */
+function rethemed(){ buildSprites(); drawTimeline(); redrawArcs(); drawLegend(); renderPanel(); renderLedger(); renderChips(); if (reduceMotion) drawParticles(0); }
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rethemed);
+new MutationObserver(rethemed).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { layout(); update(true); }, 120); });
+
+/* ---------------- boot ---------------- */
+renderChips();
+layout();
+update(true);
+requestAnimationFrame(frame);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawTimeline(); renderPanel(); });
+})();
+</script>
